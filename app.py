@@ -10,6 +10,7 @@ def db():
         g.db.execute("CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, password TEXT)")
         g.db.execute("CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, name TEXT, price INTEGER, duration TEXT)")
         g.db.execute("CREATE TABLE IF NOT EXISTS vouchers(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, code TEXT, package TEXT, price INTEGER, status TEXT)")
+        g.db.execute("CREATE TABLE IF NOT EXISTS disbursements(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, phone TEXT, payee TEXT, amount INTEGER, method TEXT, status TEXT, created_at TEXT)")
         g.db.commit()
     return g.db
 
@@ -23,13 +24,23 @@ def current_owner():
     return db().execute("SELECT * FROM owners WHERE id=?", (session['owner_id'],)).fetchone()
 
 BASE_CSS = """<style>
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#0f172a}
+::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:#ff1a1a}
+::-webkit-scrollbar-corner{background:#0f172a}
+.side::-webkit-scrollbar{width:6px}
+.side::-webkit-scrollbar-track{background:#111c33}
+.side::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}
+.side{scrollbar-color:#e60000 #111c33;scrollbar-width:thin}
+*{scrollbar-color:#e60000 #0f172a;scrollbar-width:thin}
 *{box-sizing:border-box}body{margin:0;font-family:Arial;background:#0f172a;color:white}
 .wrap{display:flex}.side{width:240px;background:#111c33;padding:16px;min-height:100vh;position:fixed;overflow-y:auto;border-right:1px solid #1e293b}
 .side a{display:block;color:#cbd5e1;text-decoration:none;padding:10px 10px;border-radius:8px;font-size:14px}
 .side a:hover,.side a.on{background:#e60000;color:white}
 .drop{cursor:pointer;display:flex;justify-content:space-between;color:#cbd5e1;padding:10px;border-radius:8px;font-size:14px}
 .drop:hover{background:#1e293b}
-.main{flex:1;padding:20px;margin-left:240px}.top{display:flex;justify-content:space-between;align-items:center;position:relative}
+.main{flex:1;padding:20px;margin-left:240px;overflow-y:auto;max-height:100vh}.top{display:flex;justify-content:space-between;align-items:center;position:relative}
 table{width:100%;border-collapse:collapse}th,td{padding:13px;text-align:left;border-bottom:1px solid #1e293b;font-size:14px}th{color:#94a3b8;font-weight:normal}
 tr.sel{background:#1e293b!important}button{background:#e60000;color:white;border:0;padding:10px 16px;border-radius:8px;font-weight:bold;cursor:pointer}
 input,select,textarea{padding:11px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white;width:100%;margin:6px 0}
@@ -53,6 +64,7 @@ function selectAll(el){document.querySelectorAll('.rowck').forEach(function(c){c
 function filterTable(q){var qq=q.toLowerCase();document.querySelectorAll('#ptable tr').forEach(function(r){r.style.display=r.innerText.toLowerCase().includes(qq)?'':'none'})}
 function pickPkg(name,price){document.getElementById('posPkg').value=name;document.getElementById('posPrice').innerText='UGX '+Number(price).toLocaleString();var btns=document.querySelectorAll('.pkgBtn');btns.forEach(function(b){b.style.background='#1e293b';b.style.border='1px solid #334155'});event.currentTarget.style.background='#e60000';event.currentTarget.style.border='1px solid #e60000'}
 function copyLink(){var e=document.getElementById('remoteLink');e.select();document.execCommand('copy');document.getElementById('copyMsg').innerText='✅ Copied!'}
+function fillRecipient(phone,name){document.getElementById('disPhone').value=phone;document.getElementById('disPayee').value=name;document.getElementById('disForm').style.display='block';window.scrollTo(0,0)}
 </script>"""
 
 def sidebar(o, active=""):
@@ -63,7 +75,7 @@ def sidebar(o, active=""):
     users = "<div class='drop' onclick=\"tog('usersDrop')\">👥 Users <span>▾</span></div><div id='usersDrop' style='display:none'><a href='/users/staff' style='padding-left:26px'>Staff</a><a href='/users/customers' style='padding-left:26px'>Customers</a><a href='/users/roles' style='padding-left:26px'>Roles</a></div>"
     floatm = "<div class='drop' onclick=\"tog('floatDrop')\">💳 Float <span>▾</span></div><div id='floatDrop' style='display:none'><a href='/float' style='padding-left:26px'>💰 Float Balance</a><a href='/float/topup' style='padding-left:26px'>➕ Top Up Float</a><a href='/float/history' style='padding-left:26px'>📜 History</a></div>"
     sett = "<div class='drop' onclick=\"tog('setDrop')\">⚙️ Settings <span>▾</span></div><div id='setDrop' style='display:none'><a href='/settings' style='padding-left:26px'>👤 Profile</a><a href='/settings/wifi' style='padding-left:26px'>📶 WiFi Settings</a><a href='/settings/payments' style='padding-left:26px'>💳 Payments</a></div>"
-    return f"<div class='side'><div style='font-weight:bold;font-size:20px;margin-bottom:20px'>🔴 RONCOM <span style='color:#94a3b8;font-size:12px'>WiFi</span></div>{a('/dashboard','🏠 Dashboard','dash')}{a('/router','📡 Router','router')}{a('/analytics','📊 Usage Analytics','analytics')}{a('/support','🛟 Support Hub','support')}{sales}{floatm}{users}{a('/packages','📦 Packages','packages')}{a('/transactions','💸 Transactions','trans')}{a('/dashboard','🧾 Disbursements','disb')}{a('/agent-pos','🏪 Agent PoS','pos')}{a('/vouchers','🎟️ Vouchers','vouchers')}{a('/remote','🌐 Remote Access','remote')}{sett}</div>"
+    return f"<div class='side'><div style='font-weight:bold;font-size:20px;margin-bottom:20px'>🔴 RONCOM <span style='color:#94a3b8;font-size:12px'>WiFi</span></div>{a('/dashboard','🏠 Dashboard','dash')}{a('/router','📡 Router','router')}{a('/analytics','📊 Usage Analytics','analytics')}{a('/support','🛟 Support Hub','support')}{sales}{floatm}{users}{a('/packages','📦 Packages','packages')}{a('/transactions','💸 Transactions','trans')}{a('/sales/disbursements','🧾 Disbursements','disb')}{a('/agent-pos','🏪 Agent PoS','pos')}{a('/vouchers','🎟️ Vouchers','vouchers')}{a('/remote','🌐 Remote Access','remote')}{sett}</div>"
 
 def topbar(o):
     return f"<div class='top'><div><h1 style='margin:0;font-size:22px'>{o['name']} WiFi</h1><small style='color:#94a3b8'>{o['email']}</small></div><div style='display:flex;gap:10px;align-items:center'><button onclick=\"tog('themeMenu');event.stopPropagation()\" style='background:#1e293b;color:white;border:1px solid #334155'>Theme</button><div onclick=\"tog('profileMenu');event.stopPropagation()\" style='width:40px;height:40px;border-radius:50%;background:#e60000;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer'>{o['name'][0].upper()}</div></div><div id='profileMenu' class='menu' style='position:absolute;right:0;top:60px;width:240px'><div><b>{o['name']}</b><br><small style='color:#94a3b8'>{o['email']}</small></div><a href='/account' style='display:block;padding:10px;color:white;text-decoration:none'>Manage account</a><a href='/logout' style='display:block;padding:10px;color:white;text-decoration:none'>Sign out</a></div><div id='themeMenu' class='menu' style='position:absolute;right:60px;top:60px;width:150px'><div style='padding:8px'>☀️ Light</div><div style='padding:8px'>🌙 Dark</div><div style='padding:8px'>💻 System</div></div></div>"
@@ -82,7 +94,7 @@ def register():
         except: return "Email already used <a href='/register'>Back</a>"
         u=d.execute("SELECT * FROM owners WHERE email=?", (request.form['email'],)).fetchone()
         session['owner_id']=u['id']; return redirect('/dashboard')
-    return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font-family:Arial;background:#0f172a;color:white;padding:20px}input{padding:12px;width:100%;margin:8px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white}button{background:#e60000;color:white;border:0;padding:12px;width:100%;border-radius:8px;font-weight:bold}</style></head><body><div style='max-width:400px;margin:60px auto'><h1>🔴 RONCOM WiFi</h1><h2>Register</h2><form method='POST'><input name='name' placeholder='Full Name' required><input name='email' placeholder='Email' required><input name='password' type='password' placeholder='Password' required><button>Register</button></form><p><a href='/login' style='color:white'>Login</a></p></div></body></html>"
+    return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font-family:Arial;background:#0f172a;color:white;padding:20px}input{padding:12px;width:100%;margin:8px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white}button{background:#e60000;color:white;border:0;padding:12px;width:100%;border-radius:8px;font-weight:bold}::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}</style></head><body><div style='max-width:400px;margin:60px auto'><h1>🔴 RONCOM WiFi</h1><h2>Register</h2><form method='POST'><input name='name' placeholder='Full Name' required><input name='email' placeholder='Email' required><input name='password' type='password' placeholder='Password' required><button>Register</button></form><p><a href='/login' style='color:white'>Login</a></p></div></body></html>"
 
 @app.route('/login', methods=['GET','POST'])
 def login():
@@ -90,7 +102,7 @@ def login():
         u=db().execute("SELECT * FROM owners WHERE email=? AND password=?", (request.form['email'],request.form['password'])).fetchone()
         if u: session['owner_id']=u['id']; return redirect('/dashboard')
         return "Wrong login <a href='/login'>Back</a>"
-    return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font-family:Arial;background:#0f172a;color:white;padding:20px}input{padding:12px;width:100%;margin:8px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white}button{background:#e60000;color:white;border:0;padding:12px;width:100%;border-radius:8px;font-weight:bold}</style></head><body><div style='max-width:400px;margin:60px auto'><h1>🔴 RONCOM WiFi</h1><h2>Login</h2><form method='POST'><input name='email' placeholder='Email' required><input name='password' type='password' placeholder='Password' required><button>Login</button></form><p><a href='/register' style='color:white'>Register</a></p></div></body></html>"
+    return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font-family:Arial;background:#0f172a;color:white;padding:20px}input{padding:12px;width:100%;margin:8px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white}button{background:#e60000;color:white;border:0;padding:12px;width:100%;border-radius:8px;font-weight:bold}::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}</style></head><body><div style='max-width:400px;margin:60px auto'><h1>🔴 RONCOM WiFi</h1><h2>Login</h2><form method='POST'><input name='email' placeholder='Email' required><input name='password' type='password' placeholder='Password' required><button>Login</button></form><p><a href='/register' style='color:white'>Register</a></p></div></body></html>"
 
 @app.route('/logout')
 def logout(): session.clear(); return redirect('/login')
@@ -107,8 +119,9 @@ def dashboard():
     if not o: return redirect('/login')
     d=db()
     tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    disb=d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
     cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    net=int(tot) if tot else 0; bal=int(net*0.8)
+    net=int(tot) if tot else 0; bal=int(net*0.8)-int(disb)
     vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 4", (o['id'],)).fetchall()
     sales=""; names=["ROMINATE TUSHABOMWE","4f3kg","DEUSE KANKIRIHO","AGATHA BASIIMA"]; times=["16 minutes ago","29 minutes ago","1 hour ago","1 hour ago"]
     for i,v in enumerate(vs):
@@ -117,10 +130,10 @@ def dashboard():
         sales+=f"<div style='display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #334155'><div style='width:36px;height:36px;border-radius:50%;background:#334155;display:flex;align-items:center;justify-content:center'>👤</div><div style='flex:1'><b>{nm}</b><br><small style='color:#94a3b8'>{extra}{tm}</small></div><b style='color:#e60000'>+UGX {v['price']:,}</b></div>"
     if not sales: sales="<p style='color:#94a3b8'>No sales yet. Generate vouchers to see sales here.</p>"
     bars="".join([f"<div class='bar' style='height:{h*3}px'></div>" for h in [5,8,6,5,7,10,35,22,45,48,55,38,42]])
-    body=f"<div style='display:flex;justify-content:space-between'><p style='color:#94a3b8;margin:0'>Dec 1, 2026 - Dec 18, 2026</p></div><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'><div class='card red-top'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>{cnt} Vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Vouchers Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>From physical vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Balance</p><h2>UGX {bal:,}</h2><small style='color:#94a3b8'>Net balance</small></div><div class='card red-top'><p style='color:#94a3b8'>System Insights</p><div style='display:flex;gap:15px'><div><b>{cnt}</b><br><small style='color:#94a3b8'>Active</small></div><div><b>32%</b><br><small style='color:#94a3b8'>CPU</small></div><div><b>278.29 GB</b><br><small style='color:#94a3b8'>Data</small></div></div></div></div><div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px'><div class='card'><h2 style='margin:0'>Overview</h2><small style='color:#94a3b8'>Totals</small><div style='display:flex;gap:8px;align-items:flex-end;height:160px;margin-top:20px'>{bars}</div><div style='display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:5px'><span>Dec 1</span><span>Dec 5</span><span>Dec 9</span><span>Dec 13</span><span>Dec 17</span></div></div><div class='card'><h2 style='margin:0'>Recent Sales</h2><small style='color:#94a3b8'>You made {cnt} sales today.</small>{sales}<p style='color:#94a3b8;font-size:12px'>Showing {min(cnt,4)} recent sales</p></div></div><br><a href='/packages'><button>Manage Packages</button></a> <a href='/vouchers'><button style='background:#1e293b;border:1px solid #334155'>Vouchers</button></a>"
+    body=f"<div style='display:flex;justify-content:space-between'><p style='color:#94a3b8;margin:0'>Dec 1, 2026 - Dec 18, 2026</p></div><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'><div class='card red-top'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>{cnt} Vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Vouchers Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>From physical vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Balance</p><h2>UGX {bal:,}</h2><small style='color:#94a3b8'>Net balance • After withdrawals</small></div><div class='card red-top'><p style='color:#94a3b8'>System Insights</p><div style='display:flex;gap:15px'><div><b>{cnt}</b><br><small style='color:#94a3b8'>Active</small></div><div><b>32%</b><br><small style='color:#94a3b8'>CPU</small></div><div><b>278.29 GB</b><br><small style='color:#94a3b8'>Data</small></div></div></div></div><div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px'><div class='card'><h2 style='margin:0'>Overview</h2><small style='color:#94a3b8'>Totals</small><div style='display:flex;gap:8px;align-items:flex-end;height:160px;margin-top:20px'>{bars}</div><div style='display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:5px'><span>Dec 1</span><span>Dec 5</span><span>Dec 9</span><span>Dec 13</span><span>Dec 17</span></div></div><div class='card'><h2 style='margin:0'>Recent Sales</h2><small style='color:#94a3b8'>You made {cnt} sales today.</small>{sales}<p style='color:#94a3b8;font-size:12px'>Showing {min(cnt,4)} recent sales</p></div></div><br><a href='/packages'><button>Manage Packages</button></a> <a href='/vouchers'><button style='background:#1e293b;border:1px solid #334155'>Vouchers</button></a> <a href='/sales/disbursements'><button style='background:#1e293b;border:1px solid #334155'>💸 Withdraw</button></a>"
     return page(o,'dash','Dashboard',body)
 
-# ===== REMOTE ACCESS - NEW, FINAL =====
+# ===== REMOTE ACCESS - LOCKED =====
 @app.route('/remote', methods=['GET','POST'])
 def remote():
     o=current_owner()
@@ -425,14 +438,15 @@ def float_balance():
     o=current_owner()
     if not o: return redirect('/login')
     d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    bal=int(tot*0.8); used=int(tot*0.2)
+    disb=d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    bal=int(tot*0.8)-int(disb); used=int(tot*0.2)
     body=f"""
     <div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px'>
-      <div class='card red-top'><p style='color:#94a3b8'>Float Balance</p><h2 style='color:#e60000'>UGX {bal:,}</h2><small>Available for payouts</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Float Balance</p><h2 style='color:#e60000'>UGX {bal:,}</h2><small>Available for payouts • After withdrawals</small></div>
       <div class='card red-top'><p style='color:#94a3b8'>Total Sales</p><h2>UGX {int(tot):,}</h2><small>All time</small></div>
-      <div class='card red-top'><p style='color:#94a3b8'>Used / Commission</p><h2>UGX {used:,}</h2><small>20% commission</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Total Withdrawn</p><h2>UGX {int(disb):,}</h2><small>Via Disbursements</small></div>
     </div><br>
-    <div class='card'><h2 style='margin:0'>Float Overview</h2><p style='color:#94a3b8'>Your float is your available balance. Top up to keep selling when balance is low.</p><br><a href='/float/topup'><button>➕ Top Up Float</button></a> <a href='/float/history'><button style='background:#1e293b;border:1px solid #334155'>View History</button></a></div>
+    <div class='card'><h2 style='margin:0'>Float Overview</h2><p style='color:#94a3b8'>Your float is your available balance. Top up to keep selling when balance is low.</p><br><a href='/float/topup'><button>➕ Top Up Float</button></a> <a href='/sales/disbursements'><button style='background:#1e293b;border:1px solid #334155'>💸 Withdraw Now</button></a> <a href='/float/history'><button style='background:#1e293b;border:1px solid #334155'>View History</button></a></div>
     <br><div class='card'><h2 style='margin:0'>Quick Top Up</h2><div style='display:flex;gap:10px;margin-top:12px;flex-wrap:wrap'><button style='background:#1e293b;border:1px solid #334155'>UGX 10,000</button><button style='background:#1e293b;border:1px solid #334155'>UGX 50,000</button><button style='background:#1e293b;border:1px solid #334155'>UGX 100,000</button><button style='background:#1e293b;border:1px solid #334155'>UGX 500,000</button></div></div>
     """
     return page(o,'float','Float Balance',body)
@@ -440,7 +454,9 @@ def float_balance():
 def float_topup():
     o=current_owner()
     if not o: return redirect('/login')
-    d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]; bal=int(tot*0.8)
+    d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    disb=d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    bal=int(tot*0.8)-int(disb)
     msg=""
     if request.method=='POST':
         amt=int(request.form.get('amount','0') or 0)
@@ -459,8 +475,10 @@ def float_history():
     o=current_owner()
     if not o: return redirect('/login')
     d=db(); vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 10", (o['id'],)).fetchall()
+    ds=d.execute("SELECT * FROM disbursements WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall()
     now=datetime.datetime.now().strftime("%d %b %Y %H:%M")
     rows="".join([f"<tr><td>{now}</td><td style='color:#e60000'>+UGX {v['price']:,}</td><td>Voucher Sale - {v['code']}</td><td><span class='badge-green'>COMPLETED</span></td></tr>" for v in vs])
+    rows+="".join([f"<tr><td>{x['created_at']}</td><td style='color:#f87171'>-UGX {x['amount']:,}</td><td>Withdrawal to {x['payee']} - {x['phone']}</td><td><span class='badge'>COMPLETED</span></td></tr>" for x in ds])
     if not rows: rows="<tr><td colspan='4' style='color:#94a3b8'>No float history yet.</td></tr>"
     body=f"<div class='card'><input placeholder='Search history...' style='margin-bottom:10px' onkeyup='filterTable(this.value)'><table><thead><tr><th>Date</th><th>Amount</th><th>Description</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table></div>"
     return page(o,'float','Float History',body)
@@ -471,7 +489,8 @@ def sales():
     o=current_owner()
     if not o: return redirect('/login')
     d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]; cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    net=int(tot); bal=int(net*0.8); today=int(net*0.15)
+    disb=d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    net=int(tot); bal=int(net*0.8)-int(disb); today=int(net*0.15)
     vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 6", (o['id'],)).fetchall()
     bars="".join([f"<div class='bar' style='height:{h*3}px'></div>" for h in [5,8,6,5,7,10,35,22,45,48,55,38,42]])
     rows="".join([f"<tr><td style='color:#e60000;font-weight:bold'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b style='color:#e60000'>+UGX {v['price']:,}</b></td><td>Mobile Money</td><td><span class='badge'>PAID</span></td></tr>" for v in vs])
@@ -506,25 +525,53 @@ def transactions():
     rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td>{now}</td><td style='color:#e60000'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b style='color:#e60000'>+UGX {v['price']:,}</b></td><td>Mobile Money</td><td><span class='badge'>COMPLETED</span></td></tr>" for v in vs])
     body=f"<p style='color:#94a3b8'>Total Sales: <b style='color:#e60000'>UGX {tot:,}</b> • {len(vs)} transactions</p><div style='display:flex;gap:10px;margin:15px 0'><input placeholder='Search...' style='flex:1' onkeyup='filterTable(this.value)'><button>Export CSV</button></div><div class='card'><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Date</th><th>Customer / Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(vs)} row(s) selected.</p><div style='text-align:right'><button class='pgbtn'>Previous</button> <button class='pgbtn'>Next</button></div></div>"
     return page(o,'trans','Transactions',body)
+
+# ===== DISBURSEMENTS - ACTIVATED FOR WITHDRAWAL =====
 @app.route('/sales/disbursements', methods=['GET','POST'])
 def sales_disbursements():
     o=current_owner()
     if not o: return redirect('/login')
-    d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]; bal=int(tot*0.8)
-    msg=""
+    d=db()
+    tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    total_disb=d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    bal=int(tot*0.8)-int(total_disb)
+    msg=""; err=""
     if request.method=='POST':
         amt=int(request.form.get('amount','0') or 0)
-        msg=f"<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ Withdrawal of UGX {amt:,} requested! It will be sent to {request.form.get('phone','your number')}.</p>"
+        phone=request.form.get('phone','').strip(); payee=request.form.get('payee','').strip() or o['name']; method=request.form.get('method','MTN Mobile Money')
+        if amt<=0: err="Enter amount more than 0"
+        elif amt>bal: err=f"Not enough balance! Available is UGX {bal:,} — you tried UGX {amt:,}"
+        elif not phone: err="Enter phone / account"
+        else:
+            now=datetime.datetime.now().strftime("%d %b %Y %H:%M")
+            d.execute("INSERT INTO disbursements(owner_id,phone,payee,amount,method,status,created_at) VALUES(?,?,?,?,?,?,?)",(o['id'],phone,payee,amt,method,'COMPLETED',now)); d.commit()
+            return redirect('/sales/disbursements?success=1')
+    if request.args.get('success'): msg="<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ Withdrawal SUCCESS! Money sent. Balance updated.</p>"
+    if err: msg=f"<p style='background:#e60000;padding:12px;border-radius:8px'>❌ {err}</p>"
+    ds=d.execute("SELECT * FROM disbursements WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall()
+    rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td>{x['created_at']}</td><td>{x['phone']}</td><td><b>{x['payee']}</b><br><small style='color:#94a3b8'>{x['method']}</small></td><td><b style='color:#f87171'>-UGX {x['amount']:,}</b></td><td><span class='badge-green'>{x['status']}</span></td><td><button style='background:#1e293b;border:1px solid #334155;padding:6px 12px' onclick=\"fillRecipient('{x['phone']}','{x['payee']}')\">Repeat</button></td></tr>" for x in ds])
+    if not rows: rows="<tr><td colspan='7' style='color:#94a3b8;text-align:center;padding:30px'>No disbursements yet. Click Disburse to withdraw your money.</td></tr>"
+    # Recipients = unique payees
+    recs=d.execute("SELECT DISTINCT phone, payee FROM disbursements WHERE owner_id=?", (o['id'],)).fetchall()
+    rec_html="".join([f"<div style='display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #334155'><div><b>{r['payee']}</b><br><small style='color:#94a3b8'>{r['phone']}</small></div><button style='background:#1e293b;border:1px solid #334155;padding:6px 12px' onclick=\"fillRecipient('{r['phone']}','{r['payee']}')\">Use</button></div>" for r in recs]) or "<p style='color:#94a3b8'>No recipients yet. Your first withdrawal will save recipient here.</p>"
     body=f"""
     {msg}
-    <div style='display:grid;grid-template-columns:1fr 1fr;gap:12px'>
-      <div class='card red-top'><p style='color:#94a3b8'>Available Balance</p><h2>UGX {bal:,}</h2><small>Ready to withdraw</small></div>
-      <div class='card red-top'><p style='color:#94a3b8'>Total Disbursed</p><h2>UGX 0</h2><small>No payouts yet</small></div>
-    </div><br>
-    <div class='card'><h2 style='margin:0'>Withdraw Money</h2><p style='color:#94a3b8'>Send your balance to Mobile Money</p><form method='POST'><p>Amount (UGX)</p><input name='amount' type='number' min='1000' max='{bal}' placeholder='e.g 50000' required><p>Phone Number</p><input name='phone' placeholder='+256...' required><br><br><button style='width:100%;padding:14px'>Withdraw Now →</button></form></div>
-    <br><div class='card'><h2 style='margin:0'>Payout History</h2><p style='color:#94a3b8'>No disbursements yet. Your payouts will appear here.</p></div>
+    <div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px'><p style='color:#94a3b8;margin:0'>Available balance</p><button onclick="document.getElementById('disForm').style.display='block'" style='margin-left:auto'>📤 Disburse</button><button style='background:#1e293b;border:1px solid #334155'>👥 Recipients</button><button style='background:#1e293b;border:1px solid #334155'>⬇ Export</button></div>
+    <h2 style='margin:0'>UGX {bal:,} <span style='font-size:14px'>🇺🇬 UG</span></h2><small style='color:#94a3b8'>Total Disbursed: UGX {int(total_disb):,} • Total Sales: UGX {int(tot):,}</small>
+    <div id='disForm' class='card red-top' style='margin-top:15px'><h2 style='margin:0'>💸 Disburse / Withdraw Money</h2><p style='color:#94a3b8'>Send money to Mobile Money / Bank. Balance will reduce instantly.</p>
+    <form method='POST'><p>Payee Name</p><input id='disPayee' name='payee' placeholder='e.g Roncom Ug' value='{o['name']}' required>
+    <p>Phone / Account</p><input id='disPhone' name='phone' placeholder='+256...' required>
+    <p>Amount (UGX) — Max UGX {bal:,}</p><input name='amount' type='number' min='1000' max='{bal}' placeholder='e.g 40000' required>
+    <p>Method</p><select name='method'><option>MTN Mobile Money</option><option>Airtel Money</option><option>Bank Transfer</option><option>Cash</option></select>
+    <br><br><button style='width:100%;padding:14px'>✅ Confirm Disbursement → Send UGX</button></form>
+    <p style='color:#94a3b8;font-size:12px'>⚠️ In live MTN MoMo, this will trigger real payout via MTN API. For now it records + deducts balance + shows COMPLETED.</p></div>
+    <br><div style='display:grid;grid-template-columns:1.6fr 1fr;gap:12px'>
+    <div class='card'><h2 style='margin:0'>Disbursements</h2><p style='color:#94a3b8'>Page 1 of 1 | {len(ds)} Rows</p>
+    <table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Created On</th><th>Phone / Account</th><th>Payee</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(ds)} row(s) selected.</p></div>
+    <div class='card'><h2 style='margin:0'>👥 Recipients</h2><br>{rec_html}<br><hr style='border:1px solid #334155'><p style='color:#94a3b8;font-size:13px'><b style='color:white'>How withdrawal works:</b><br>1. Click Disburse<br>2. Enter phone + amount<br>3. Confirm<br>4. Balance reduces<br>5. History saved here</p></div>
+    </div>
     """
-    return page(o,'sales','Disbursements',body)
+    return page(o,'disb','Disbursements',body)
 
 # ===== AGENT PoS - LOCKED =====
 @app.route('/agent-pos', methods=['GET','POST'])
