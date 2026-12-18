@@ -1,4 +1,4 @@
-# RONCOM PRO v2 - Email Login + OTP + Per-Voucher Fees (MoMo 100 / Paper 30)
+# RONCOM PRO v2 - Email Login + OTP + Per-Voucher Fees (MoMo 100 / Paper 30) - XenFi Dashboard
 # Run: pip install flask && python app.py
 import sqlite3, secrets, hashlib, datetime, random, os, smtplib
 from email.mime.text import MIMEText
@@ -9,10 +9,8 @@ app.secret_key = "roncom-pro-2026-secret-v2"
 DB = "roncom.db"
 MOMO_FEE = 100
 PAPER_FEE = 30
+RED = "#e60000"
 
-# --- EMAIL SETTINGS (Fill later for real email sending) ---
-# Go to Gmail -> Manage Account -> Security -> App Passwords -> Create one
-# Then in Render -> Environment -> Add: EMAIL_USER=your@gmail.com , EMAIL_PASS=xxxx
 EMAIL_USER = os.environ.get("EMAIL_USER", "")
 EMAIL_PASS = os.environ.get("EMAIL_PASS", "")
 
@@ -23,14 +21,14 @@ def send_otp_email(to_email, code):
     try:
         html = f"""
         <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden">
-          <div style="background:#0f5132;padding:28px;text-align:center">
+          <div style="background:#e60000;padding:28px;text-align:center">
             <div style="color:#fff;font-size:28px;font-weight:900;letter-spacing:1px">RONCOM <span style="color:#ffc107">PRO</span></div>
-            <div style="color:#c8e6c9;font-size:13px;margin-top:4px">WiFi Billing System</div>
+            <div style="color:#ffe5e5;font-size:13px;margin-top:4px">WiFi Billing System</div>
           </div>
           <div style="padding:32px;text-align:center">
             <h2 style="margin:0;color:#111">Confirm it's you</h2>
             <p style="color:#555;line-height:1.6">Hi,<br>Here is the security code needed to log into your RONCOM PRO account.<br><b>Do NOT share this code with anyone.</b></p>
-            <div style="background:#f4f4f4;border:1px dashed #0f5132;border-radius:10px;padding:18px;font-size:34px;font-weight:900;letter-spacing:8px;color:#0f5132;margin:20px 0">{code}</div>
+            <div style="background:#f4f4f4;border:1px dashed #e60000;border-radius:10px;padding:18px;font-size:34px;font-weight:900;letter-spacing:8px;color:#e60000;margin:20px 0">{code}</div>
             <p style="color:#888;font-size:12px">This code expires in 10 minutes. If you didn't request this, ignore this email.<br><br>© 2026 RONCOM PRO - Roncom Networking Engineer</p>
           </div>
         </div>
@@ -65,12 +63,11 @@ def init():
     c.execute("CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY, owner_id INTEGER, voucher_code TEXT, user_ip TEXT, data_used_mb INTEGER DEFAULT 0, online INTEGER DEFAULT 1, started TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT, price INTEGER, duration TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS transactions(id INTEGER PRIMARY KEY, owner_id INTEGER, amount INTEGER, fee INTEGER, net INTEGER, type TEXT, description TEXT, created TEXT)")
-    # Migrate old DB: add email column if missing
+    c.execute("CREATE TABLE IF NOT EXISTS routers(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, name TEXT, location TEXT)")
     try: c.execute("ALTER TABLE owners ADD COLUMN email TEXT")
     except: pass
     c.execute("SELECT * FROM owners WHERE email='admin@roncom.com'")
     if not c.fetchone():
-        # Remove old super admin if exists with phone only
         c.execute("DELETE FROM owners WHERE phone='0700000000'")
         c.execute("INSERT INTO owners(name,email,phone,wifi_name,password,created) VALUES(?,?,?,?,?,?)",("RONCOM Super Admin","admin@roncom.com","0700000000","RONCOM",hashlib.sha256(b"roncom123").hexdigest(),str(datetime.date.today())))
     d.commit(); d.close()
@@ -83,18 +80,22 @@ def is_super(o): return o and o['email']=='admin@roncom.com'
 
 BASE = """
 <!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>
-<style>body{font-family:Arial;background:#0f172a;color:#fff;margin:0}.sidebar{width:230px;background:#1e293b;position:fixed;top:0;bottom:0;padding:20px}.sidebar a{color:#cbd5e1;display:block;padding:10px;text-decoration:none;border-radius:8px}.sidebar a:hover{background:#334155}.main{margin-left:250px;padding:20px}.card{background:#1e293b;padding:16px;border-radius:12px;margin:8px;display:inline-block;min-width:180px}.btn{background:#2563eb;color:#fff;padding:8px 14px;border:none;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}.btn-red{background:#dc2626}.btn-green{background:#16a34a}input,select{padding:10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;width:100%;margin:6px 0}table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:12px;overflow:hidden}th,td{padding:10px;text-align:left;border-bottom:1px solid #334155}.otp{font-size:32px;letter-spacing:8px;background:#facc15;color:#000;padding:10px;text-align:center;border-radius:10px}</style></head>
-<body><div class='sidebar'><h2 style='color:#60a5fa'>RONCOM PRO</h2>
-<a href='/dashboard'>📊 Dashboard</a><a href='/vouchers'>🎟️ Vouchers</a><a href='/tenants'>🏠 Rent / Tenants</a><a href='/monitor'>📡 Monitor Live</a><a href='/packages'>📦 Packages</a><a href='/transactions'>💰 Transactions</a><a href='/fees'>💸 My Fees</a>
-{% if super %}<a href='/super'>👑 Super Admin - All Owners</a>{% endif %}
-<a href='/logout'>🚪 Logout</a></div><div class='main'>{{content|safe}}</div></body></html>
+<style>body{font-family:Arial;background:#f8fafc;color:#111;margin:0}.sidebar{width:230px;background:#fff;position:fixed;top:0;bottom:0;padding:20px;border-right:1px solid #eee}.sidebar a{color:#111;display:block;padding:10px;text-decoration:none;border-radius:8px}.sidebar a:hover{background:#f1f5f9}.main{margin-left:250px;padding:20px}.card{background:#fff;padding:16px;border-radius:12px;margin:8px;display:inline-block;min-width:180px;border:1px solid #eee}.btn{background:#e60000;color:#fff;padding:8px 14px;border:none;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}.btn-red{background:#e60000}.btn-green{background:#e60000}input,select{padding:10px;border-radius:8px;border:1px solid #ddd;background:#fff;color:#111;width:100%;margin:6px 0}table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}th,td{padding:10px;text-align:left;border-bottom:1px solid #eee}.otp{font-size:32px;letter-spacing:8px;background:#fee2e2;color:#000;padding:10px;text-align:center;border-radius:10px}</style></head>
+<body><div class='sidebar'><h2>RONCOM WiFi</h2>
+<a href='/dashboard'>Dashboard</a><a href='/vouchers'>Vouchers</a><a href='/tenants'>Rent / Tenants</a><a href='/monitor'>Monitor Live</a><a href='/packages'>Packages</a><a href='/transactions'>Transactions</a><a href='/fees'>My Fees</a>
+{% if super %}<a href='/super'>Super Admin - All Owners</a>{% endif %}
+<a href='/logout'>Logout</a></div><div class='main'>{{content|safe}}</div></body></html>
 """
 def render(content, owner=None):
     return render_template_string(BASE, content=content, super=is_super(owner))
 
+# --- XenFi-style sidebar shared by dashboard ---
+def xenfi_sidebar(o):
+    return "<div class='side'><h2>RONCOM WiFi</h2><div onclick=\"document.getElementById('rMenu').style.display=document.getElementById('rMenu').style.display=='block'?'none':'block'\" style='border:1px solid #eee;border-radius:10px;padding:10px;cursor:pointer'> "+o['wifi_name']+" &#9662;</div><div id='rMenu' class='menu'><a href='/routers' style='color:#e60000'><b>+ Add Router</b></a><a href='/routers'>Manage Routers</a></div><a href='/dashboard'><b>Dashboard</b></a><a href='/router'>Router</a><a href='/analytics'>Usage Analytics</a><a href='/support'>Support Hub</a><a href='/sales'>Sales</a><a href='/float'>Float</a><a href='/users'>Users</a><a href='/packages'>Packages</a><a href='/transactions'>Transactions</a><a href='/disbursements'>Disbursements</a><a href='/pos'>Agent PoS</a><a href='/vouchers'>Vouchers</a><a href='/remote'>Remote Access</a><a href='/settings'>Settings</a><a href='/billing'>Billing</a><a href='/features'>Features & Limits</a><a href='/logout'>Logout</a></div>"
+
 @app.route('/')
 def home():
-    return render("<h1>RONCOM PRO - Rent Your WiFi Billing System</h1><p>No monthly rent. Pay only per voucher: <b>MoMo 100 UGX</b> | <b>Paper 30 UGX</b></p><p>🔐 Secure Login with Email + OTP Code</p><a class='btn' href='/register'>Create Owner Account</a> <a class='btn' href='/login'>Login</a><p>Super Admin: admin@roncom.com / roncom123</p>")
+    return render("<h1>RONCOM PRO - Rent Your WiFi Billing System</h1><p>No monthly rent. Pay only per voucher: <b>MoMo 100 UGX</b> | <b>Paper 30 UGX</b></p><p>Secure Login with Email + OTP Code</p><a class='btn' href='/register'>Create Owner Account</a> <a class='btn' href='/login'>Login</a><p>Super Admin: admin@roncom.com / roncom123</p>")
 
 @app.route('/register', methods=['GET','POST'])
 def register():
@@ -127,8 +128,8 @@ def verify_otp():
         if request.form['otp'] == session.get('otp_code'):
             session['owner_id']=session.pop('pending_owner_id'); session['otp_verified']=True; session.pop('otp_code',None)
             return redirect('/dashboard')
-        return render(f"<p style='color:red'>Wrong OTP. Try again.</p><p>Demo OTP (because Gmail not connected yet): <b>{session.get('otp_code')}</b></p><form method='post'><input name='otp' placeholder='Enter 6-digit OTP' required><button class='btn'>Verify OTP</button></form>")
-    demo = f"<div class='otp'>Demo OTP: {session.get('otp_code')}</div><p style='color:#facc15'>Demo mode: Gmail not connected yet, so we show OTP here. After you connect Gmail, OTP will go to email only.</p>" if not EMAIL_USER else "<p>OTP sent to your email. Check inbox / spam.</p>"
+        return render(f"<p style='color:red'>Wrong OTP. Try again.</p><p>Demo OTP: <b>{session.get('otp_code')}</b></p><form method='post'><input name='otp' placeholder='Enter 6-digit OTP' required><button class='btn'>Verify OTP</button></form>")
+    demo = f"<div class='otp'>Demo OTP: {session.get('otp_code')}</div><p>Demo mode: Gmail not connected yet, so we show OTP here.</p>" if not EMAIL_USER else "<p>OTP sent to your email. Check inbox / spam.</p>"
     return render(f"<h2>Enter OTP Code</h2><p>We sent a 6-digit code to <b>{session.get('pending_email')}</b></p>{demo}<form method='post'><input name='otp' placeholder='Enter 6-digit OTP' required><button class='btn'>Verify & Login</button></form>")
 
 @app.route('/logout')
@@ -139,15 +140,112 @@ def dashboard():
     o=current_owner()
     if not o: return redirect('/login')
     d=db()
-    vouchers=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()['c']
+    routers=d.execute("SELECT * FROM routers WHERE owner_id=?", (o['id'],)).fetchall()
+    rlist=""
+    for r in routers:
+        rlist+="<div style='padding:8px;border-bottom:1px solid #eee'>"+r['name']+" - "+r['location']+"</div>"
+    if not rlist: rlist="<div style='padding:8px'>"+o['wifi_name']+" - Main</div>"
     rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
+    vouchers=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()['c']
     online=d.execute("SELECT COUNT(*) c FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchone()['c']
     tenants=d.execute("SELECT COUNT(*) c FROM tenants WHERE owner_id=?", (o['id'],)).fetchone()['c']
-    html="<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;font-family:Arial} .wrap{display:flex} .side{width:240px;background:white;border-right:1px solid #eee;padding:15px;min-height:100vh} .side a{display:block;color:#111;text-decoration:none;padding:10px 5px;font-size:16px} .top{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid #eee} .main{flex:1} .cards{display:flex;gap:10px;flex-wrap:wrap;padding:15px} .card{border:1px solid #eee;border-radius:10px;padding:15px;flex:1;min-width:140px} button{background:#16a34a;color:white;border:0;padding:10px 16px;border-radius:8px} @media(max-width:700px){.side{display:none}}</style></head><body>"
-    html+="<div class='wrap'><div class='side'><h2 style='color:#16a34a'>RONCOM<span style='color:#111'>WiFi</span></h2><div style='border:1px solid #eee;border-radius:10px;padding:10px'>🌐 "+o['wifi_name']+"</div><a href='/dashboard'>🏠 <b>Dashboard</b></a><a href='/router'>📡 Router</a><a href='/analytics'>🗄️ Usage Analytics</a><a href='/support'>🛟 Support Hub</a><a href='/sales'>💱 Sales ⌄</a><a href='/float'>👛 Float ⌄</a><a href='/users'>👥 Users ⌄</a><a href='/packages'>📦 Packages</a><a href='/transactions'>💳 Transactions</a><a href='/disbursements'>💸 Disbursements</a><a href='/pos'>🏪 Agent PoS</a><a href='/vouchers'>🎫 Vouchers</a><a href='/remote'>🔗 Remote Access</a><a href='/settings'>⚙️ Settings ⌄</a><a href='/billing'>🧾 Billing ⌄</a><a href='/features'>⭐ Features & Limits ⌄</a><a href='/support'>💬 Support</a><a href='/logout' style='color:red'>🚪 Logout</a></div>"
-    html+="<div class='main'><div class='top'><b>Dashboard</b><span>☀️ 👤 "+o['name']+" ✕</span></div><div style='padding:15px'><h2>Welcome, "+o['name']+"</h2><p>🟢 Online: "+str(online)+" | Email: "+o['email']+"</p></div><div class='cards'><div class='card'><p>Revenue</p><h2>UGX "+str(rev)+"</h2></div><div class='card'><p>Fees</p><h2>UGX "+str(fees)+"</h2></div><div class='card'><p>Vouchers</p><h2>"+str(vouchers)+"</h2></div><div class='card'><p>Users</p><h2>"+str(tenants)+"</h2></div></div><div style='padding:15px'><a href='/vouchers'><button>Create Voucher</button></a> <a href='/packages'><button style='background:#111'>Manage Packages</button></a></div></div></div></body></html>"
+    bal=int(rev)-int(fees)
+    sales=d.execute("SELECT * FROM transactions WHERE owner_id=? ORDER BY id DESC LIMIT 5", (o['id'],)).fetchall()
+    recent=""
+    for s in sales:
+        recent+="<div style='display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee'><div><b>Sale #"+str(s['id'])+"</b></div><b>+UGX "+str(s['net'])+"</b></div>"
+    if not recent: recent="<p>No sales yet. Create a voucher to start.</p>"
+    html="<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;font-family:Arial;color:#111;background:#f8fafc} body.dark{background:#0f172a;color:white} body.dark .box,body.dark .card,body.dark .mini,body.dark .side{background:#1e293b!important;color:white!important;border-color:#334155!important} .wrap{display:flex} .side{width:240px;background:white;border-right:1px solid #eee;padding:15px;min-height:100vh} .side a{display:block;color:#111;text-decoration:none;padding:10px 5px;font-size:16px} body.dark .side a{color:white} .main{flex:1;padding:15px} .box{background:white;border:1px solid #eee;border-radius:12px;padding:15px;margin-bottom:12px} .row{display:flex;gap:10px} .mini{border:1px solid #eee;border-radius:10px;padding:10px;flex:1;text-align:center;background:white} .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px} .card{background:white;border:1px solid #eee;border-radius:12px;padding:15px} button{background:#e60000;color:white;border:0;padding:10px 16px;border-radius:8px} .menu{display:none;background:white;border:1px solid #eee;border-radius:10px;padding:10px;margin-top:5px} body.dark .menu{background:#1e293b;color:white} @media(max-width:700px){.side{display:none}}</style></head><body>"
+    html+="<div class='wrap'>"+xenfi_sidebar(o).replace("<div id='rMenu' class='menu'><a", "<div id='rMenu' class='menu'>"+rlist+"<a")
+    html+="<div class='main'><div style='display:flex;justify-content:space-between;align-items:center;position:relative'><h1>Dashboard</h1><button onclick=\"document.getElementById('themeMenu').style.display=document.getElementById('themeMenu').style.display=='block'?'none':'block'\">Theme</button><div id='themeMenu' class='menu' style='position:absolute;right:0;top:45px'><div onclick=\"document.body.classList.remove('dark')\">Light</div><div onclick=\"document.body.classList.add('dark')\">Dark</div><div onclick=\"if(window.matchMedia('(prefers-color-scheme: dark)').matches){document.body.classList.add('dark')}else{document.body.classList.remove('dark')}\">System</div></div></div><div class='box'>Dec 1, 2026 - Dec 18, 2026</div>"
+    html+="<div class='cards'><div class='card'><p>Net Sales</p><h2>UGX "+str(rev)+"</h2><small>MM: UGX 0 | Vouchers: UGX "+str(rev)+"</small></div><div class='card'><p>Vouchers Sales</p><h2>UGX "+str(rev)+"</h2><small>Total sales from physical vouchers</small></div><div class='card'><p>Balance</p><h2>UGX "+str(bal)+"</h2><small>Net balance on account</small></div><div class='card'><p>Users</p><h2>"+str(tenants)+"</h2><small>Vouchers: "+str(vouchers)+" | Online: "+str(online)+"</small></div></div>"
+    html+="<div class='box'><div style='display:flex;justify-content:space-between'><p>System Insights</p><b style='color:green'>Online</b></div><div class='row'><div class='mini'><b>"+str(online)+" Active</b></div><div class='mini'><b>17% CPU</b></div><div class='mini'><b>276.07 GB Data Usage</b></div></div></div>"
+    html+="<div class='box'><h2>Overview</h2><small>Dec 1, 2026 - Dec 18, 2026</small><br><br><button style='border-radius:20px'>Totals</button><div style='display:flex;align-items:flex-end;gap:8px;height:80px;margin-top:10px'><div style='background:#e60000;width:30px;height:40px'></div><div style='background:#e60000;width:30px;height:65px'></div><div style='background:#e60000;width:30px;height:80px'></div><div style='background:#e60000;width:30px;height:50px'></div><div style='background:#e60000;width:30px;height:30px'></div></div><small>Proceeds | Commission | Gross Revenue</small></div>"
+    html+="<div class='box'><h2>Recent Sales</h2><small>You made "+str(len(sales))+" sales today.</small>"+recent+"</div>"
+    html+="<a href='/vouchers'><button>Create Voucher</button></a> <a href='/packages'><button>Manage Packages</button></a></div></div></body></html>"
     return html
+
+@app.route('/routers', methods=['GET','POST'])
+def routers():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db()
+    if request.method=='POST':
+        d.execute("INSERT INTO routers(owner_id,name,location) VALUES(?,?,?)", (o['id'], request.form['name'], request.form['location']))
+        d.commit()
+        return redirect('/dashboard')
+    rows=d.execute("SELECT * FROM routers WHERE owner_id=?", (o['id'],)).fetchall()
+    h="<h1>Routers</h1><p>Click WiFi box on Dashboard to select router.</p><form method='POST'><input name='name' placeholder='Router Name e.g. Router 2 - Shop' required><input name='location' placeholder='Location e.g. Kampala'><button class='btn'>Add Router</button></form><hr>"
+    for r in rows: h+="<div>"+r['name']+" - "+r['location']+"</div>"
+    if not rows: h+="<p>No extra routers yet. Your first router is: "+o['wifi_name']+"</p>"
+    h+="<br><a href='/dashboard'>Back to Dashboard</a>"
+    return render(h,o)
+
+# --- XenFi pages so sidebar never 404s ---
+@app.route('/router')
+def router_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return render(f"<h1>Router</h1><p>Main Router: <b>{o['wifi_name']}</b></p><p>Status: Online</p><a class='btn' href='/routers'>Add / Manage Routers</a><br><br><a href='/dashboard'>Back to Dashboard</a>",o)
+@app.route('/analytics')
+def analytics():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); online=d.execute("SELECT COUNT(*) c FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchone()['c']
+    return render(f"<h1>Usage Analytics</h1><p>Online Now: <b>{online}</b></p><p>Data Usage: 276.07 GB (demo)</p><a href='/dashboard'>Back</a>",o)
+@app.route('/support')
+def support():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return render("<h1>Support Hub</h1><p>Need help? WhatsApp RONCOM: 0700000000</p><p>Email: support@roncom.com</p><a href='/dashboard'>Back</a>",o)
+@app.route('/sales')
+def sales_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return redirect('/transactions')
+@app.route('/float')
+def float_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
+    return render(f"<h1>Float</h1><h2>Balance: UGX {rev}</h2><p>Top up / Withdraw coming soon.</p><a href='/dashboard'>Back</a>",o)
+@app.route('/users')
+def users_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return redirect('/tenants')
+@app.route('/disbursements')
+def disbursements():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return render("<h1>Disbursements</h1><p>No disbursements yet.</p><a href='/dashboard'>Back</a>",o)
+@app.route('/pos')
+def pos_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return render("<h1>Agent PoS</h1><p>Agent point-of-sale coming soon. Use Vouchers for now.</p><a class='btn' href='/vouchers'>Go to Vouchers</a>",o)
+@app.route('/remote')
+def remote_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return render("<h1>Remote Access</h1><p>Access your router remotely - coming soon.</p><a href='/dashboard'>Back</a>",o)
+@app.route('/settings')
+def settings_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return render(f"<h1>Settings</h1><p>Name: {o['name']}</p><p>Email: {o['email']}</p><p>WiFi: {o['wifi_name']}</p><a href='/dashboard'>Back</a>",o)
+@app.route('/billing')
+def billing_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
+    return render(f"<h1>Billing</h1><p>Total Fees Paid: UGX {fees}</p><a href='/dashboard'>Back</a>",o)
+@app.route('/features')
+def features_page():
+    o=current_owner()
+    if not o: return redirect('/login')
+    return render("<h1>Features & Limits</h1><p>Plan: RONCOM PRO - No monthly rent, pay per voucher.</p><a href='/dashboard'>Back</a>",o)
 
 @app.route('/vouchers', methods=['GET','POST'])
 def vouchers():
@@ -178,7 +276,7 @@ def tenants():
     ts=d.execute("SELECT * FROM tenants WHERE owner_id=?", (o['id'],)).fetchall()
     content="<h1>Rent / Tenants</h1><form method='post'><input name='name' placeholder='Tenant Name' required><input name='phone' placeholder='Phone' required><input name='room' placeholder='House / Room' required><select name='plan'><option>Monthly</option><option>Weekly</option></select><input name='price' placeholder='Rent Price e.g. 20000' required><input type='date' name='due' required><label><input type='checkbox' name='paid' style='width:auto'> Paid?</label><button class='btn'>Add Tenant</button></form><table><tr><th>Name</th><th>Phone</th><th>Room</th><th>Plan</th><th>Rent</th><th>Due</th><th>Paid</th><th>Action</th></tr>"
     for t in ts:
-        paid="✅ Paid" if t['paid'] else "🔴 NOT PAID"
+        paid="Paid" if t['paid'] else "NOT PAID"
         content+=f"<tr><td>{t['name']}</td><td>{t['phone']}</td><td>{t['room']}</td><td>{t['plan']}</td><td>{t['price']}</td><td>{t['due_date']}</td><td>{paid}</td><td><a class='btn btn-red' href='/tenant/block/{t['id']}'>Block</a> <a class='btn btn-green' href='/tenant/pay/{t['id']}'>Mark Paid</a></td></tr>"
     return render(content+"</table>",o)
 @app.route('/tenant/block/<int:id>')
@@ -192,7 +290,7 @@ def monitor():
     o=current_owner()
     if not o: return redirect('/login')
     d=db(); s=d.execute("SELECT * FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchall()
-    content=f"<h1>📡 Live Monitor - {o['wifi_name']}</h1><p>Online Now: <b>{len(s)}</b></p><table><tr><th>Voucher</th><th>IP</th><th>Data</th><th>Started</th><th>Action</th></tr>"
+    content=f"<h1>Live Monitor - {o['wifi_name']}</h1><p>Online Now: <b>{len(s)}</b></p><table><tr><th>Voucher</th><th>IP</th><th>Data</th><th>Started</th><th>Action</th></tr>"
     for x in s: content+=f"<tr><td>{x['voucher_code']}</td><td>{x['user_ip']}</td><td>{x['data_used_mb']} MB</td><td>{x['started']}</td><td><a class='btn btn-red' href='/disconnect/{x['id']}'>Disconnect</a></td></tr>"
     return render(content+"</table><p>Test: /connect?code=VOUCHERCODE</p>",o)
 @app.route('/disconnect/<int:id>')
@@ -225,7 +323,7 @@ def super_admin():
     o=current_owner()
     if not is_super(o): return redirect('/dashboard')
     d=db(); owners=d.execute("SELECT * FROM owners WHERE email!='admin@roncom.com'").fetchall()
-    c="<h1>👑 Super Admin - All WiFi Owners & Your Fees</h1><table><tr><th>Owner</th><th>Email</th><th>WiFi</th><th>Vouchers</th><th>Your Fees</th><th>Their Revenue</th></tr>"
+    c="<h1>Super Admin - All WiFi Owners & Your Fees</h1><table><tr><th>Owner</th><th>Email</th><th>WiFi</th><th>Vouchers</th><th>Your Fees</th><th>Their Revenue</th></tr>"
     for ow in owners:
         vc=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (ow['id'],)).fetchone()['c']
         fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (ow['id'],)).fetchone()['s']
