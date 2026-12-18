@@ -139,25 +139,15 @@ def dashboard():
     o=current_owner()
     if not o: return redirect('/login')
     d=db()
-    if is_super(o):
-        owners=d.execute("SELECT * FROM owners").fetchall()
-        total_fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions").fetchone()['s']
-        total_v=d.execute("SELECT COUNT(*) c FROM vouchers").fetchone()['c']
-        content="<h1>Super Admin - RONCOM</h1><div class='card'><h3>Total Fees Earned</h3><h2>"+str(total_fees)+"</h2></div>"
-        content+="<div class='card'><h3>Total Vouchers</h3><h2>"+str(total_v)+"</h2></div><table><tr><th>Name</th><th>Email</th></tr>"
-        for x in owners:
-            if x['email']!='admin@roncom.com': content+="<tr><td>"+x['name']+"</td><td>"+x['email']+"</td></tr>"
-        content+="</table>"
-        return render(content,o)
     vouchers=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()['c']
     rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     online=d.execute("SELECT COUNT(*) c FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchone()['c']
     tenants=d.execute("SELECT COUNT(*) c FROM tenants WHERE owner_id=?", (o['id'],)).fetchone()['c']
-    menu="<div style='background:#0f172a;color:white;padding:15px;min-width:180px'><h3 style='color:#38bdf8'>RONCOM</h3><p>Dashboard</p><a href='/dashboard' style='color:white;display:block;padding:6px'>📊 Dashboard</a><a href='/vouchers' style='color:white;display:block;padding:6px'>🎫 Vouchers</a><a href='/packages' style='color:white;display:block;padding:6px'>📦 Packages</a><a href='/transactions' style='color:white;display:block;padding:6px'>💳 Transactions</a><a href='/users' style='color:white;display:block;padding:6px'>👥 Users</a><a href='/sales' style='color:white;display:block;padding:6px'>💰 Sales</a><a href='/router' style='color:white;display:block;padding:6px'>📡 Router</a><a href='/analytics' style='color:white;display:block;padding:6px'>📈 Analytics</a><a href='/settings' style='color:white;display:block;padding:6px'>⚙️ Settings</a><a href='/support' style='color:white;display:block;padding:6px'>🛟 Support</a><a href='/logout' style='color:#f87171;display:block;padding:6px'>🚪 Logout</a></div>"
-    cards="<div style='padding:15px;flex:1'><h1>Welcome, "+o['name']+" - "+o['wifi_name']+"</h1><p>🟢 Online: "+str(online)+" | Email: "+o['email']+"</p><div style='display:flex;gap:10px;flex-wrap:wrap'><div class='card'><h3>Revenue</h3><h2>UGX "+str(rev)+"</h2></div><div class='card'><h3>Fees</h3><h2>UGX "+str(fees)+"</h2></div><div class='card'><h3>Vouchers</h3><h2>"+str(vouchers)+"</h2></div><div class='card'><h3>Users</h3><h2>"+str(tenants)+"</h2></div></div><br><a href='/vouchers'><button>Create Voucher</button></a> <a href='/packages'><button>Manage Packages</button></a></div>"
-    content="<div style='display:flex'>"+menu+cards+"</div>"
-    return render(content,o)
+    html="<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;font-family:Arial} .wrap{display:flex} .side{width:240px;background:white;border-right:1px solid #eee;padding:15px;min-height:100vh} .side a{display:block;color:#111;text-decoration:none;padding:10px 5px;font-size:16px} .top{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid #eee} .main{flex:1} .cards{display:flex;gap:10px;flex-wrap:wrap;padding:15px} .card{border:1px solid #eee;border-radius:10px;padding:15px;flex:1;min-width:140px} button{background:#16a34a;color:white;border:0;padding:10px 16px;border-radius:8px} @media(max-width:700px){.side{display:none}}</style></head><body>"
+    html+="<div class='wrap'><div class='side'><h2 style='color:#16a34a'>RONCOM<span style='color:#111'>WiFi</span></h2><div style='border:1px solid #eee;border-radius:10px;padding:10px'>🌐 "+o['wifi_name']+"</div><a href='/dashboard'>🏠 <b>Dashboard</b></a><a href='/router'>📡 Router</a><a href='/analytics'>🗄️ Usage Analytics</a><a href='/support'>🛟 Support Hub</a><a href='/sales'>💱 Sales ⌄</a><a href='/float'>👛 Float ⌄</a><a href='/users'>👥 Users ⌄</a><a href='/packages'>📦 Packages</a><a href='/transactions'>💳 Transactions</a><a href='/disbursements'>💸 Disbursements</a><a href='/pos'>🏪 Agent PoS</a><a href='/vouchers'>🎫 Vouchers</a><a href='/remote'>🔗 Remote Access</a><a href='/settings'>⚙️ Settings ⌄</a><a href='/billing'>🧾 Billing ⌄</a><a href='/features'>⭐ Features & Limits ⌄</a><a href='/support'>💬 Support</a><a href='/logout' style='color:red'>🚪 Logout</a></div>"
+    html+="<div class='main'><div class='top'><b>Dashboard</b><span>☀️ 👤 "+o['name']+" ✕</span></div><div style='padding:15px'><h2>Welcome, "+o['name']+"</h2><p>🟢 Online: "+str(online)+" | Email: "+o['email']+"</p></div><div class='cards'><div class='card'><p>Revenue</p><h2>UGX "+str(rev)+"</h2></div><div class='card'><p>Fees</p><h2>UGX "+str(fees)+"</h2></div><div class='card'><p>Vouchers</p><h2>"+str(vouchers)+"</h2></div><div class='card'><p>Users</p><h2>"+str(tenants)+"</h2></div></div><div style='padding:15px'><a href='/vouchers'><button>Create Voucher</button></a> <a href='/packages'><button style='background:#111'>Manage Packages</button></a></div></div></div></body></html>"
+    return html
 
 @app.route('/vouchers', methods=['GET','POST'])
 def vouchers():
