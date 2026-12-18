@@ -267,7 +267,7 @@ def connect():
 @app.route('/packages')
 def packages():
     o=current_owner(); d=db(); ps=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
-    c="<h1>📦 Packages</h1><table><tr><th>Name</th><th>Price</th><th>Duration</th></tr>"
+    c="<h1>Packages</h1><table><tr><th>Name</th><th>Price</th><th>Duration</th></tr>"
     for p in ps: c+=f"<tr><td>{p['name']}</td><td>{p['price']}</td><td>{p['duration']}</td></tr>"
     return render(c+"</table>",o)
 @app.route('/transactions')
