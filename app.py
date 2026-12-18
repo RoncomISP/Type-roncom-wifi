@@ -24,15 +24,18 @@ def current_owner():
     return db().execute("SELECT * FROM owners WHERE id=?", (session['owner_id'],)).fetchone()
 
 BASE_CSS = """<style>
+/* ===== SIDEBAR SCROLLBAR - SMALL, SHORT, SAME RED ===== */
+.side::-webkit-scrollbar{width:4px}
+.side::-webkit-scrollbar-track{background:transparent}
+.side::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px;min-height:30px;max-height:40px}
+.side::-webkit-scrollbar-thumb:hover{background:#e60000}
+.side{scrollbar-color:#e60000 transparent;scrollbar-width:thin;overflow-y:auto}
+/* ===== MAIN PAGE SCROLLBAR - SAME RED ===== */
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:#0f172a}
 ::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}
 ::-webkit-scrollbar-thumb:hover{background:#ff1a1a}
 ::-webkit-scrollbar-corner{background:#0f172a}
-.side::-webkit-scrollbar{width:6px}
-.side::-webkit-scrollbar-track{background:#111c33}
-.side::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}
-.side{scrollbar-color:#e60000 #111c33;scrollbar-width:thin}
 *{scrollbar-color:#e60000 #0f172a;scrollbar-width:thin}
 *{box-sizing:border-box}body{margin:0;font-family:Arial;background:#0f172a;color:white}
 .wrap{display:flex}.side{width:240px;background:#111c33;padding:16px;min-height:100vh;position:fixed;overflow-y:auto;border-right:1px solid #1e293b}
@@ -551,7 +554,6 @@ def sales_disbursements():
     ds=d.execute("SELECT * FROM disbursements WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall()
     rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td>{x['created_at']}</td><td>{x['phone']}</td><td><b>{x['payee']}</b><br><small style='color:#94a3b8'>{x['method']}</small></td><td><b style='color:#f87171'>-UGX {x['amount']:,}</b></td><td><span class='badge-green'>{x['status']}</span></td><td><button style='background:#1e293b;border:1px solid #334155;padding:6px 12px' onclick=\"fillRecipient('{x['phone']}','{x['payee']}')\">Repeat</button></td></tr>" for x in ds])
     if not rows: rows="<tr><td colspan='7' style='color:#94a3b8;text-align:center;padding:30px'>No disbursements yet. Click Disburse to withdraw your money.</td></tr>"
-    # Recipients = unique payees
     recs=d.execute("SELECT DISTINCT phone, payee FROM disbursements WHERE owner_id=?", (o['id'],)).fetchall()
     rec_html="".join([f"<div style='display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #334155'><div><b>{r['payee']}</b><br><small style='color:#94a3b8'>{r['phone']}</small></div><button style='background:#1e293b;border:1px solid #334155;padding:6px 12px' onclick=\"fillRecipient('{r['phone']}','{r['payee']}')\">Use</button></div>" for r in recs]) or "<p style='color:#94a3b8'>No recipients yet. Your first withdrawal will save recipient here.</p>"
     body=f"""
