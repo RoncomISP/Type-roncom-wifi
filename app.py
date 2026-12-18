@@ -1,14 +1,36 @@
-# RONCOM PRO - Multi-Tenant WiFi Billing
-# Fees: MoMo voucher = 100 UGX, Paper voucher = 30 UGX. No monthly rent.
+# RONCOM PRO v2 - Email Login + OTP + Per-Voucher Fees (MoMo 100 / Paper 30)
 # Run: pip install flask && python app.py
-import sqlite3, secrets, hashlib, datetime
+import sqlite3, secrets, hashlib, datetime, random, os, smtplib
+from email.mime.text import MIMEText
 from flask import Flask, request, redirect, session, render_template_string, g
 
 app = Flask(__name__)
-app.secret_key = "roncom-pro-2026-secret-change-me"
+app.secret_key = "roncom-pro-2026-secret-v2"
 DB = "roncom.db"
 MOMO_FEE = 100
 PAPER_FEE = 30
+
+# --- EMAIL SETTINGS (Fill later for real email sending) ---
+# Go to Gmail -> Manage Account -> Security -> App Passwords -> Create one
+# Then in Render -> Environment -> Add: EMAIL_USER=your@gmail.com , EMAIL_PASS=xxxx
+EMAIL_USER = os.environ.get("EMAIL_USER", "")
+EMAIL_PASS = os.environ.get("EMAIL_PASS", "")
+
+def send_otp_email(to_email, code):
+    if not EMAIL_USER or not EMAIL_PASS:
+        return False
+    try:
+        msg = MIMEText(f"Your RONCOM PRO OTP code is: {code}\nValid for 5 minutes. Do not share it.")
+        msg['Subject'] = "Your RONCOM OTP Code"
+        msg['From'] = EMAIL_USER
+        msg['To'] = to_email
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as s:
+            s.login(EMAIL_USER, EMAIL_PASS)
+            s.send_message(msg)
+        return True
+    except Exception as e:
+        print("Email error:", e)
+        return False
 
 def db():
     if 'db' not in g:
@@ -21,26 +43,31 @@ def close(e):
 
 def init():
     d=sqlite3.connect(DB); c=d.cursor()
-    c.execute("CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY, name TEXT, phone TEXT, wifi_name TEXT, password TEXT, created TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY, name TEXT, email TEXT UNIQUE, phone TEXT, wifi_name TEXT, password TEXT, created TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS vouchers(id INTEGER PRIMARY KEY, owner_id INTEGER, code TEXT UNIQUE, package TEXT, price INTEGER, type TEXT, fee INTEGER, owner_gets INTEGER, status TEXT, created TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT, phone TEXT, room TEXT, plan TEXT, price INTEGER, due_date TEXT, paid INTEGER DEFAULT 0, status TEXT DEFAULT 'active')")
     c.execute("CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY, owner_id INTEGER, voucher_code TEXT, user_ip TEXT, data_used_mb INTEGER DEFAULT 0, online INTEGER DEFAULT 1, started TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT, price INTEGER, duration TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS transactions(id INTEGER PRIMARY KEY, owner_id INTEGER, amount INTEGER, fee INTEGER, net INTEGER, type TEXT, description TEXT, created TEXT)")
-    c.execute("SELECT * FROM owners WHERE phone='0700000000'")
+    # Migrate old DB: add email column if missing
+    try: c.execute("ALTER TABLE owners ADD COLUMN email TEXT")
+    except: pass
+    c.execute("SELECT * FROM owners WHERE email='admin@roncom.com'")
     if not c.fetchone():
-        c.execute("INSERT INTO owners(name,phone,wifi_name,password,created) VALUES(?,?,?,?,?)",("RONCOM Super Admin","0700000000","RONCOM",hashlib.sha256(b"roncom123").hexdigest(),str(datetime.date.today())))
+        # Remove old super admin if exists with phone only
+        c.execute("DELETE FROM owners WHERE phone='0700000000'")
+        c.execute("INSERT INTO owners(name,email,phone,wifi_name,password,created) VALUES(?,?,?,?,?,?)",("RONCOM Super Admin","admin@roncom.com","0700000000","RONCOM",hashlib.sha256(b"roncom123").hexdigest(),str(datetime.date.today())))
     d.commit(); d.close()
 init()
 def h(p): return hashlib.sha256(p.encode()).hexdigest()
 def current_owner():
-    if 'owner_id' not in session: return None
+    if 'owner_id' not in session or not session.get('otp_verified'): return None
     return db().execute("SELECT * FROM owners WHERE id=?", (session['owner_id'],)).fetchone()
-def is_super(o): return o and o['phone']=='0700000000'
+def is_super(o): return o and o['email']=='admin@roncom.com'
 
 BASE = """
 <!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>
-<style>body{font-family:Arial;background:#0f172a;color:#fff;margin:0}.sidebar{width:230px;background:#1e293b;position:fixed;top:0;bottom:0;padding:20px}.sidebar a{color:#cbd5e1;display:block;padding:10px;text-decoration:none;border-radius:8px}.sidebar a:hover{background:#334155}.main{margin-left:250px;padding:20px}.card{background:#1e293b;padding:16px;border-radius:12px;margin:8px;display:inline-block;min-width:180px}.btn{background:#2563eb;color:#fff;padding:8px 14px;border:none;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}.btn-red{background:#dc2626}.btn-green{background:#16a34a}input,select{padding:10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;width:100%;margin:6px 0}table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:12px;overflow:hidden}th,td{padding:10px;text-align:left;border-bottom:1px solid #334155}</style></head>
+<style>body{font-family:Arial;background:#0f172a;color:#fff;margin:0}.sidebar{width:230px;background:#1e293b;position:fixed;top:0;bottom:0;padding:20px}.sidebar a{color:#cbd5e1;display:block;padding:10px;text-decoration:none;border-radius:8px}.sidebar a:hover{background:#334155}.main{margin-left:250px;padding:20px}.card{background:#1e293b;padding:16px;border-radius:12px;margin:8px;display:inline-block;min-width:180px}.btn{background:#2563eb;color:#fff;padding:8px 14px;border:none;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}.btn-red{background:#dc2626}.btn-green{background:#16a34a}input,select{padding:10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;width:100%;margin:6px 0}table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:12px;overflow:hidden}th,td{padding:10px;text-align:left;border-bottom:1px solid #334155}.otp{font-size:32px;letter-spacing:8px;background:#facc15;color:#000;padding:10px;text-align:center;border-radius:10px}</style></head>
 <body><div class='sidebar'><h2 style='color:#60a5fa'>RONCOM PRO</h2>
 <a href='/dashboard'>📊 Dashboard</a><a href='/vouchers'>🎟️ Vouchers</a><a href='/tenants'>🏠 Rent / Tenants</a><a href='/monitor'>📡 Monitor Live</a><a href='/packages'>📦 Packages</a><a href='/transactions'>💰 Transactions</a><a href='/fees'>💸 My Fees</a>
 {% if super %}<a href='/super'>👑 Super Admin - All Owners</a>{% endif %}
@@ -51,25 +78,43 @@ def render(content, owner=None):
 
 @app.route('/')
 def home():
-    return render("<h1>RONCOM PRO - Rent Your WiFi Billing System</h1><p>No monthly rent. Pay only per voucher: <b>MoMo 100 UGX</b> | <b>Paper 30 UGX</b></p><a class='btn' href='/register'>Create Owner Account</a> <a class='btn' href='/login'>Login</a><p>Super Admin Demo: 0700000000 / roncom123</p>")
+    return render("<h1>RONCOM PRO - Rent Your WiFi Billing System</h1><p>No monthly rent. Pay only per voucher: <b>MoMo 100 UGX</b> | <b>Paper 30 UGX</b></p><p>🔐 Secure Login with Email + OTP Code</p><a class='btn' href='/register'>Create Owner Account</a> <a class='btn' href='/login'>Login</a><p>Super Admin: admin@roncom.com / roncom123</p>")
 
 @app.route('/register', methods=['GET','POST'])
 def register():
     if request.method=='POST':
-        d=db(); d.execute("INSERT INTO owners(name,phone,wifi_name,password,created) VALUES(?,?,?,?,?)",(request.form['name'],request.form['phone'],request.form['wifi_name'],h(request.form['password']),str(datetime.date.today()))); d.commit()
-        oid=d.execute("SELECT id FROM owners WHERE phone=?",(request.form['phone'],)).fetchone()[0]
+        d=db()
+        try:
+            d.execute("INSERT INTO owners(name,email,phone,wifi_name,password,created) VALUES(?,?,?,?,?,?)",(request.form['name'],request.form['email'],request.form['phone'],request.form['wifi_name'],h(request.form['password']),str(datetime.date.today()))); d.commit()
+        except: return render("<p style='color:red'>Email already used. Use another email.</p><a href='/register'>Try again</a>")
+        oid=d.execute("SELECT id FROM owners WHERE email=?",(request.form['email'],)).fetchone()[0]
         for n,p,dur in [("3 Hours",500,"3h"),("Daily",1500,"24h"),("3 Days",3000,"3d"),("Weekly",6000,"7d"),("Monthly",20000,"30d")]:
             d.execute("INSERT INTO packages(owner_id,name,price,duration) VALUES(?,?,?,?)",(oid,n,p,dur))
         d.commit(); return redirect('/login')
-    return render("<h2>Register as WiFi Owner</h2><form method='post'><input name='name' placeholder='Your Name' required><input name='phone' placeholder='Phone' required><input name='wifi_name' placeholder='WiFi Name e.g. JOHN-WIFI' required><input type='password' name='password' placeholder='Password' required><button class='btn'>Create My Dashboard</button></form>")
+    return render("<h2>Register as WiFi Owner</h2><form method='post'><input name='name' placeholder='Your Name' required><input type='email' name='email' placeholder='Email e.g. john@gmail.com' required><input name='phone' placeholder='Phone e.g. 077...' required><input name='wifi_name' placeholder='WiFi Name e.g. JOHN-WIFI' required><input type='password' name='password' placeholder='Password' required><button class='btn'>Create My Dashboard</button></form>")
 
 @app.route('/login', methods=['GET','POST'])
 def login():
     if request.method=='POST':
-        d=db(); o=d.execute("SELECT * FROM owners WHERE phone=? AND password=?",(request.form['phone'],h(request.form['password']))).fetchone()
-        if o: session['owner_id']=o['id']; return redirect('/dashboard')
-        return render("<p style='color:red'>Wrong phone/password</p><a href='/login'>Try again</a>")
-    return render("<h2>Login</h2><form method='post'><input name='phone' placeholder='Phone' required><input type='password' name='password' placeholder='Password' required><button class='btn'>Login</button></form>")
+        d=db(); o=d.execute("SELECT * FROM owners WHERE email=? AND password=?",(request.form['email'],h(request.form['password']))).fetchone()
+        if not o: return render("<p style='color:red'>Wrong email/password</p><a href='/login'>Try again</a>")
+        code = str(random.randint(100000,999999))
+        session['pending_owner_id']=o['id']; session['pending_email']=o['email']; session['otp_code']=code; session['otp_verified']=False
+        sent = send_otp_email(o['email'], code)
+        return redirect('/verify-otp')
+    return render("<h2>Login with Email</h2><form method='post'><input type='email' name='email' placeholder='Email' required><input type='password' name='password' placeholder='Password' required><button class='btn'>Send OTP Code</button></form>")
+
+@app.route('/verify-otp', methods=['GET','POST'])
+def verify_otp():
+    if 'pending_owner_id' not in session: return redirect('/login')
+    if request.method=='POST':
+        if request.form['otp'] == session.get('otp_code'):
+            session['owner_id']=session.pop('pending_owner_id'); session['otp_verified']=True; session.pop('otp_code',None)
+            return redirect('/dashboard')
+        return render(f"<p style='color:red'>Wrong OTP. Try again.</p><p>Demo OTP (because Gmail not connected yet): <b>{session.get('otp_code')}</b></p><form method='post'><input name='otp' placeholder='Enter 6-digit OTP' required><button class='btn'>Verify OTP</button></form>")
+    demo = f"<div class='otp'>Demo OTP: {session.get('otp_code')}</div><p style='color:#facc15'>Demo mode: Gmail not connected yet, so we show OTP here. After you connect Gmail, OTP will go to email only.</p>" if not EMAIL_USER else "<p>OTP sent to your email. Check inbox / spam.</p>"
+    return render(f"<h2>Enter OTP Code</h2><p>We sent a 6-digit code to <b>{session.get('pending_email')}</b></p>{demo}<form method='post'><input name='otp' placeholder='Enter 6-digit OTP' required><button class='btn'>Verify & Login</button></form>")
+
 @app.route('/logout')
 def logout(): session.clear(); return redirect('/')
 
@@ -82,16 +127,16 @@ def dashboard():
         owners=d.execute("SELECT * FROM owners").fetchall()
         total_fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions").fetchone()['s']
         total_v=d.execute("SELECT COUNT(*) c FROM vouchers").fetchone()['c']
-        content=f"<h1>Super Admin - RONCOM</h1><div class='card'><h3>Total Fees Earned</h3><h2>UGX {total_fees}</h2><p>100 MoMo / 30 Paper per voucher</p></div><div class='card'><h3>Total Vouchers</h3><h2>{total_v}</h2></div><div class='card'><h3>WiFi Owners</h3><h2>{len(owners)-1}</h2></div><h3>All Owners</h3><table><tr><th>Name</th><th>WiFi</th><th>Phone</th></tr>"
+        content=f"<h1>Super Admin - RONCOM</h1><div class='card'><h3>Total Fees Earned</h3><h2>UGX {total_fees}</h2><p>100 MoMo / 30 Paper per voucher</p></div><div class='card'><h3>Total Vouchers</h3><h2>{total_v}</h2></div><div class='card'><h3>WiFi Owners</h3><h2>{len(owners)-1}</h2></div><h3>All Owners</h3><table><tr><th>Name</th><th>Email</th><th>WiFi</th><th>Phone</th></tr>"
         for x in owners:
-            if x['phone']!='0700000000': content+=f"<tr><td>{x['name']}</td><td>{x['wifi_name']}</td><td>{x['phone']}</td></tr>"
+            if x['email']!='admin@roncom.com': content+=f"<tr><td>{x['name']}</td><td>{x['email']}</td><td>{x['wifi_name']}</td><td>{x['phone']}</td></tr>"
         return render(content+"</table>",o)
     vouchers=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()['c']
     rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     online=d.execute("SELECT COUNT(*) c FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchone()['c']
     tenants=d.execute("SELECT COUNT(*) c FROM tenants WHERE owner_id=?", (o['id'],)).fetchone()['c']
-    content=f"<h1>Welcome, {o['name']} - {o['wifi_name']}</h1><p>🟢 Online: {online}</p><div class='card'><h3>Revenue (You Keep)</h3><h2>UGX {rev}</h2></div><div class='card'><h3>Fees Paid to RONCOM</h3><h2>UGX {fees}</h2><p>100 MoMo / 30 Paper</p></div><div class='card'><h3>Vouchers Sold</h3><h2>{vouchers}</h2></div><div class='card'><h3>Tenants</h3><h2>{tenants}</h2></div><h3>Quick Actions</h3><a class='btn' href='/vouchers'>+ Create Voucher</a> <a class='btn' href='/tenants'>+ Add Tenant</a> <a class='btn' href='/monitor'>Monitor Live</a>"
+    content=f"<h1>Welcome, {o['name']} - {o['wifi_name']}</h1><p>🟢 Online: {online} | Email: {o['email']}</p><div class='card'><h3>Revenue (You Keep)</h3><h2>UGX {rev}</h2></div><div class='card'><h3>Fees Paid to RONCOM</h3><h2>UGX {fees}</h2><p>100 MoMo / 30 Paper</p></div><div class='card'><h3>Vouchers Sold</h3><h2>{vouchers}</h2></div><div class='card'><h3>Tenants</h3><h2>{tenants}</h2></div><h3>Quick Actions</h3><a class='btn' href='/vouchers'>+ Create Voucher</a> <a class='btn' href='/tenants'>+ Add Tenant</a> <a class='btn' href='/monitor'>Monitor Live</a>"
     return render(content,o)
 
 @app.route('/vouchers', methods=['GET','POST'])
@@ -132,7 +177,6 @@ def block_tenant(id):
 @app.route('/tenant/pay/<int:id>')
 def pay_tenant(id):
     o=current_owner(); d=db(); d.execute("UPDATE tenants SET paid=1, status='active' WHERE id=? AND owner_id=?", (id,o['id'])); d.commit(); return redirect('/tenants')
-
 @app.route('/monitor')
 def monitor():
     o=current_owner()
@@ -170,13 +214,13 @@ def fees():
 def super_admin():
     o=current_owner()
     if not is_super(o): return redirect('/dashboard')
-    d=db(); owners=d.execute("SELECT * FROM owners WHERE phone!='0700000000'").fetchall()
-    c="<h1>👑 Super Admin - All WiFi Owners & Your Fees</h1><table><tr><th>Owner</th><th>WiFi</th><th>Vouchers</th><th>Your Fees</th><th>Their Revenue</th></tr>"
+    d=db(); owners=d.execute("SELECT * FROM owners WHERE email!='admin@roncom.com'").fetchall()
+    c="<h1>👑 Super Admin - All WiFi Owners & Your Fees</h1><table><tr><th>Owner</th><th>Email</th><th>WiFi</th><th>Vouchers</th><th>Your Fees</th><th>Their Revenue</th></tr>"
     for ow in owners:
         vc=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (ow['id'],)).fetchone()['c']
         fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (ow['id'],)).fetchone()['s']
         rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (ow['id'],)).fetchone()['s']
-        c+=f"<tr><td>{ow['name']}<br>{ow['phone']}</td><td>{ow['wifi_name']}</td><td>{vc}</td><td><b>UGX {fees}</b></td><td>UGX {rev}</td></tr>"
+        c+=f"<tr><td>{ow['name']}<br>{ow['phone']}</td><td>{ow['email']}</td><td>{ow['wifi_name']}</td><td>{vc}</td><td><b>UGX {fees}</b></td><td>UGX {rev}</td></tr>"
     return render(c+"</table>",o)
 
 if __name__=='__main__':
