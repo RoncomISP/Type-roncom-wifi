@@ -1,4 +1,4 @@
-# RONCOM PRO v2 - FINAL 1 CODE WITH ALL - XenFi + Emojis BW + Profile + Theme + Routers
+# RONCOM PRO - FINAL 1 CODE - Menus close when you click outside
 import sqlite3, secrets, hashlib, datetime, random, os, smtplib
 from email.mime.text import MIMEText
 from flask import Flask, request, redirect, session, render_template_string, g
@@ -13,13 +13,13 @@ def send_otp_email(to_email, code):
     if not EMAIL_USER or not EMAIL_PASS:
         print(f"OTP for {to_email}: {code}"); return False
     try:
-        html = f"""<div style="font-family:Arial;max-width:520px;margin:auto;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden"><div style="background:#e60000;padding:28px;text-align:center"><div style="color:#fff;font-size:28px;font-weight:900">RONCOM PRO</div></div><div style="padding:32px;text-align:center"><h2>Confirm it's you</h2><div style="background:#f4f4f4;padding:18px;font-size:34px;font-weight:900;letter-spacing:8px;color:#e60000">{code}</div></div></div>"""
+        html = f"""<div style="font-family:Arial;max-width:520px;margin:auto"><div style="background:#e60000;padding:28px;text-align:center"><div style="color:#fff;font-size:28px;font-weight:900">RONCOM PRO</div></div><div style="padding:32px;text-align:center"><div style="font-size:34px;font-weight:900;letter-spacing:8px;color:#e60000">{code}</div></div></div>"""
         msg = MIMEText(html, "html"); msg["Subject"] = "RONCOM PRO - Your Login Code"; msg["From"] = f"RONCOM PRO <{EMAIL_USER}>"; msg["To"] = to_email
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
             server.login(EMAIL_USER, EMAIL_PASS); server.send_message(msg)
         return True
     except Exception as e:
-        print("Email error:", e); print("OTP for", to_email, code, flush=True); return False
+        print("Email error:", e); return False
 def db():
     if 'db' not in g:
         g.db = sqlite3.connect(DB); g.db.row_factory = sqlite3.Row
@@ -61,10 +61,10 @@ BASE = """
 def render(content, owner=None):
     return render_template_string(BASE, content=content, super=is_super(owner))
 def xenfi_sidebar(o):
-    return "<div class='side'><h2>RONCOM WiFi</h2><div onclick=\"document.getElementById('rMenu').style.display=document.getElementById('rMenu').style.display=='block'?'none':'block'\" style='border:1px solid #eee;border-radius:10px;padding:10px;cursor:pointer'> "+o['wifi_name']+" &#9662;</div><div id='rMenu' class='menu'><a href='/routers' style='color:#e60000'><b>+ Add Router</b></a><a href='/routers'>Manage Routers</a></div><a href='/dashboard' style='filter:grayscale(1)'><b>🏠 Dashboard</b></a><a href='/router' style='filter:grayscale(1)'>📡 Router</a><a href='/analytics' style='filter:grayscale(1)'>🗄️ Usage Analytics</a><a href='/support' style='filter:grayscale(1)'>🛟 Support Hub</a><a href='/sales' style='filter:grayscale(1)'>💱 Sales</a><a href='/float' style='filter:grayscale(1)'>👛 Float</a><a href='/users' style='filter:grayscale(1)'>👥 Users</a><a href='/packages' style='filter:grayscale(1)'>📦 Packages</a><a href='/transactions' style='filter:grayscale(1)'>💳 Transactions</a><a href='/disbursements' style='filter:grayscale(1)'>💸 Disbursements</a><a href='/pos' style='filter:grayscale(1)'>🏪 Agent PoS</a><a href='/vouchers' style='filter:grayscale(1)'>🎫 Vouchers</a><a href='/remote' style='filter:grayscale(1)'>🔗 Remote Access</a><a href='/settings' style='filter:grayscale(1)'>⚙️ Settings</a><a href='/billing' style='filter:grayscale(1)'>🧾 Billing</a><a href='/features' style='filter:grayscale(1)'>⭐ Features & Limits</a><a href='/logout' style='filter:grayscale(1)'>🚪 Logout</a></div>"
+    return "<div class='side'><h2>RONCOM WiFi</h2><div onclick=\"tog('rMenu');event.stopPropagation()\" style='border:1px solid #eee;border-radius:10px;padding:10px;cursor:pointer'> "+o['wifi_name']+" &#9662;</div><div id='rMenu' class='menu'><a href='/routers' style='color:#e60000'><b>+ Add Router</b></a><a href='/routers'>Manage Routers</a></div><a href='/dashboard' style='filter:grayscale(1)'><b>🏠 Dashboard</b></a><a href='/router' style='filter:grayscale(1)'>📡 Router</a><a href='/analytics' style='filter:grayscale(1)'>🗄️ Usage Analytics</a><a href='/support' style='filter:grayscale(1)'>🛟 Support Hub</a><a href='/sales' style='filter:grayscale(1)'>💱 Sales</a><a href='/float' style='filter:grayscale(1)'>👛 Float</a><a href='/users' style='filter:grayscale(1)'>👥 Users</a><a href='/packages' style='filter:grayscale(1)'>📦 Packages</a><a href='/transactions' style='filter:grayscale(1)'>💳 Transactions</a><a href='/disbursements' style='filter:grayscale(1)'>💸 Disbursements</a><a href='/pos' style='filter:grayscale(1)'>🏪 Agent PoS</a><a href='/vouchers' style='filter:grayscale(1)'>🎫 Vouchers</a><a href='/remote' style='filter:grayscale(1)'>🔗 Remote Access</a><a href='/settings' style='filter:grayscale(1)'>⚙️ Settings</a><a href='/billing' style='filter:grayscale(1)'>🧾 Billing</a><a href='/features' style='filter:grayscale(1)'>⭐ Features & Limits</a><a href='/logout' style='filter:grayscale(1)'>🚪 Logout</a></div>"
 @app.route('/')
 def home():
-    return render("<h1>RONCOM PRO - Rent Your WiFi Billing System</h1><p>No monthly rent. Pay only per voucher: <b>MoMo 100 UGX</b> | <b>Paper 30 UGX</b></p><p>Secure Login with Email + OTP Code</p><a class='btn' href='/register'>Create Owner Account</a> <a class='btn' href='/login'>Login</a><p>Super Admin: admin@roncom.com / roncom123</p>")
+    return render("<h1>RONCOM PRO</h1><p>No monthly rent. Pay only per voucher: <b>MoMo 100 UGX</b> | <b>Paper 30 UGX</b></p><a class='btn' href='/register'>Create Owner Account</a> <a class='btn' href='/login'>Login</a><p>Super Admin: admin@roncom.com / roncom123</p>")
 @app.route('/register', methods=['GET','POST'])
 def register():
     if request.method=='POST':
@@ -117,8 +117,9 @@ def dashboard():
     for s in sales: recent+="<div style='display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee'><div><b>Sale #"+str(s['id'])+"</b></div><b>+UGX "+str(s['net'])+"</b></div>"
     if not recent: recent="<p>No sales yet. Create a voucher to start.</p>"
     html="<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;font-family:Arial;color:#111;background:#f8fafc} body.dark{background:#0f172a;color:white} body.dark .box,body.dark .card,body.dark .mini,body.dark .side{background:#1e293b!important;color:white!important;border-color:#334155!important} .wrap{display:flex} .side{width:240px;background:white;border-right:1px solid #eee;padding:15px;min-height:100vh} .side a{display:block;color:#111;text-decoration:none;padding:10px 5px;font-size:16px} body.dark .side a{color:white} .main{flex:1;padding:15px} .box{background:white;border:1px solid #eee;border-radius:12px;padding:15px;margin-bottom:12px} .row{display:flex;gap:10px} .mini{border:1px solid #eee;border-radius:10px;padding:10px;flex:1;text-align:center;background:white} .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px} .card{background:white;border:1px solid #eee;border-radius:12px;padding:15px} button{background:#e60000;color:white;border:0;padding:10px 16px;border-radius:8px} .menu{display:none;background:white;border:1px solid #eee;border-radius:10px;padding:10px;margin-top:5px} body.dark .menu{background:#1e293b;color:white} @media(max-width:700px){.side{display:none}}</style></head><body>"
+    html+="<script>function tog(id){var ids=['profileMenu','themeMenu','rMenu'];var t=document.getElementById(id);var was=t.style.display=='block';ids.forEach(function(x){var e=document.getElementById(x);if(e)e.style.display='none'});t.style.display=was?'none':'block';event.stopPropagation()}document.addEventListener('click',function(){['profileMenu','themeMenu','rMenu'].forEach(function(x){var e=document.getElementById(x);if(e)e.style.display='none'})})</script>"
     html+="<div class='wrap'>"+xenfi_sidebar(o).replace("<div id='rMenu' class='menu'><a", "<div id='rMenu' class='menu'>"+rlist+"<a")
-    html+="<div class='main'><div style='display:flex;justify-content:space-between;align-items:center;position:relative'><h1>Dashboard</h1><div style='display:flex;gap:10px;align-items:center'><button onclick=\"document.getElementById('themeMenu').style.display=document.getElementById('themeMenu').style.display=='block'?'none':'block'\">Theme</button><div onclick=\"document.getElementById('profileMenu').style.display=document.getElementById('profileMenu').style.display=='block'?'none':'block'\" style='width:40px;height:40px;border-radius:50%;background:#e60000;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer'>"+o['name'][0].upper()+"</div></div><div id='profileMenu' class='menu' style='position:absolute;right:0;top:50px;width:240px'><div style='display:flex;gap:10px;align-items:center;padding:8px'><div style='width:40px;height:40px;border-radius:50%;background:#e60000;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold'>"+o['name'][0].upper()+"</div><div><b>"+o['name']+"</b><br><small>"+o['email']+"</small></div></div><a href='/account' style='display:block;padding:10px;text-decoration:none;color:#111'>Manage account</a><a href='/download-app' style='display:block;padding:10px;text-decoration:none;color:#111'>Download App</a><a href='/logout' style='display:block;padding:10px;text-decoration:none;color:#111'>Sign out</a></div><div id='themeMenu' class='menu' style='position:absolute;right:0;top:45px'><div onclick=\"document.body.classList.remove('dark')\">Light</div><div onclick=\"document.body.classList.add('dark')\">Dark</div><div onclick=\"if(window.matchMedia('(prefers-color-scheme: dark)').matches){document.body.classList.add('dark')}else{document.body.classList.remove('dark')}\">System</div></div></div><div class='box'>Dec 1, 2026 - Dec 18, 2026</div>"
+    html+="<div class='main'><div style='display:flex;justify-content:space-between;align-items:center;position:relative'><h1>Dashboard</h1><div style='display:flex;gap:10px;align-items:center'><button onclick=\"tog('themeMenu');event.stopPropagation()\">Theme</button><div onclick=\"tog('profileMenu');event.stopPropagation()\" style='width:40px;height:40px;border-radius:50%;background:#e60000;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer'>"+o['name'][0].upper()+"</div></div><div id='profileMenu' class='menu' style='position:absolute;right:0;top:50px;width:240px'><div style='display:flex;gap:10px;align-items:center;padding:8px'><div style='width:40px;height:40px;border-radius:50%;background:#e60000;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold'>"+o['name'][0].upper()+"</div><div><b>"+o['name']+"</b><br><small>"+o['email']+"</small></div></div><a href='/account' style='display:block;padding:10px;text-decoration:none;color:#111'>Manage account</a><a href='/download-app' style='display:block;padding:10px;text-decoration:none;color:#111'>Download App</a><a href='/logout' style='display:block;padding:10px;text-decoration:none;color:#111'>Sign out</a></div><div id='themeMenu' class='menu' style='position:absolute;right:0;top:45px'><div onclick=\"document.body.classList.remove('dark')\">Light</div><div onclick=\"document.body.classList.add('dark')\">Dark</div><div onclick=\"if(window.matchMedia('(prefers-color-scheme: dark)').matches){document.body.classList.add('dark')}else{document.body.classList.remove('dark')}\">System</div></div></div><div class='box'>Dec 1, 2026 - Dec 18, 2026</div>"
     html+="<div class='cards'><div class='card'><p>Net Sales</p><h2>UGX "+str(rev)+"</h2><small>MM: UGX 0 | Vouchers: UGX "+str(rev)+"</small></div><div class='card'><p>Vouchers Sales</p><h2>UGX "+str(rev)+"</h2><small>Total sales from physical vouchers</small></div><div class='card'><p>Balance</p><h2>UGX "+str(bal)+"</h2><small>Net balance on account</small></div><div class='card'><p>Users</p><h2>"+str(tenants)+"</h2><small>Vouchers: "+str(vouchers)+" | Online: "+str(online)+"</small></div></div>"
     html+="<div class='box'><div style='display:flex;justify-content:space-between'><p>System Insights</p><b style='color:green'>Online</b></div><div class='row'><div class='mini'><b>"+str(online)+" Active</b></div><div class='mini'><b>17% CPU</b></div><div class='mini'><b>276.07 GB Data Usage</b></div></div></div>"
     html+="<div class='box'><h2>Overview</h2><small>Dec 1, 2026 - Dec 18, 2026</small><br><br><button style='border-radius:20px'>Totals</button><div style='display:flex;align-items:flex-end;gap:8px;height:80px;margin-top:10px'><div style='background:#e60000;width:30px;height:40px'></div><div style='background:#e60000;width:30px;height:65px'></div><div style='background:#e60000;width:30px;height:80px'></div><div style='background:#e60000;width:30px;height:50px'></div><div style='background:#e60000;width:30px;height:30px'></div></div><small>Proceeds | Commission | Gross Revenue</small></div>"
@@ -134,7 +135,7 @@ def account_page():
 def download_app():
     o=current_owner()
     if not o: return redirect('/login')
-    return render("<h1>Download App</h1><p>RONCOM WiFi App coming soon for Android.</p><a class='btn' href='/dashboard'>Back</a>",o)
+    return render("<h1>Download App</h1><p>RONCOM WiFi App coming soon.</p><a class='btn' href='/dashboard'>Back</a>",o)
 @app.route('/routers', methods=['GET','POST'])
 def routers():
     o=current_owner()
@@ -143,16 +144,16 @@ def routers():
     if request.method=='POST':
         d.execute("INSERT INTO routers(owner_id,name,location) VALUES(?,?,?)", (o['id'], request.form['name'], request.form['location'])); d.commit(); return redirect('/dashboard')
     rows=d.execute("SELECT * FROM routers WHERE owner_id=?", (o['id'],)).fetchall()
-    h="<h1>Routers</h1><form method='POST'><input name='name' placeholder='Router Name e.g. Router 2 - Shop' required><input name='location' placeholder='Location e.g. Kampala'><button class='btn'>Add Router</button></form><hr>"
+    h="<h1>Routers</h1><form method='POST'><input name='name' placeholder='Router Name' required><input name='location' placeholder='Location'><button class='btn'>Add Router</button></form><hr>"
     for r in rows: h+="<div>"+r['name']+" - "+r['location']+"</div>"
     if not rows: h+="<p>No extra routers yet. Your first router is: "+o['wifi_name']+"</p>"
-    h+="<br><a href='/dashboard'>Back to Dashboard</a>"
+    h+="<br><a href='/dashboard'>Back</a>"
     return render(h,o)
 @app.route('/router')
 def router_page():
     o=current_owner()
     if not o: return redirect('/login')
-    return render(f"<h1>Router</h1><p>Main Router: <b>{o['wifi_name']}</b></p><p>Status: Online</p><a class='btn' href='/routers'>Add / Manage Routers</a><br><br><a href='/dashboard'>Back</a>",o)
+    return render(f"<h1>Router</h1><p>Main Router: <b>{o['wifi_name']}</b></p><a class='btn' href='/routers'>Add / Manage Routers</a><br><br><a href='/dashboard'>Back</a>",o)
 @app.route('/analytics')
 def analytics():
     o=current_owner()
@@ -189,7 +190,7 @@ def disbursements():
 def pos_page():
     o=current_owner()
     if not o: return redirect('/login')
-    return render("<h1>Agent PoS</h1><p>Use Vouchers for now.</p><a class='btn' href='/vouchers'>Go to Vouchers</a>",o)
+    return render("<h1>Agent PoS</h1><a class='btn' href='/vouchers'>Go to Vouchers</a>",o)
 @app.route('/remote')
 def remote_page():
     o=current_owner()
@@ -210,7 +211,7 @@ def billing_page():
 def features_page():
     o=current_owner()
     if not o: return redirect('/login')
-    return render("<h1>Features & Limits</h1><p>Plan: RONCOM PRO - No monthly rent, pay per voucher.</p><a href='/dashboard'>Back</a>",o)
+    return render("<h1>Features & Limits</h1><p>Plan: RONCOM PRO</p><a href='/dashboard'>Back</a>",o)
 @app.route('/vouchers', methods=['GET','POST'])
 def vouchers():
     o=current_owner()
@@ -279,7 +280,7 @@ def trans():
 def fees():
     o=current_owner(); d=db(); ts=d.execute("SELECT * FROM transactions WHERE owner_id=?", (o['id'],)).fetchall()
     total=sum(t['fee'] for t in ts)
-    return render(f"<h1>💸 Fees You Paid</h1><h2>Total: UGX {total}</h2><p>MoMo: 100 | Paper: 30 | No monthly rent</p>",o)
+    return render(f"<h1>💸 Fees You Paid</h1><h2>Total: UGX {total}</h2><p>MoMo: 100 | Paper: 30</p>",o)
 @app.route('/super')
 def super_admin():
     o=current_owner()
