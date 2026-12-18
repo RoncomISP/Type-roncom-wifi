@@ -39,7 +39,7 @@ def send_otp_email(to_email, code):
         msg["Subject"] = "RONCOM PRO - Your Login Code"
         msg["From"] = f"RONCOM PRO <{EMAIL_USER}>"
         msg["To"] = to_email
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
             server.login(EMAIL_USER, EMAIL_PASS)
             server.send_message(msg)
         return True
