@@ -119,13 +119,35 @@ def vouchers():
     if not o: return redirect('/login')
     d=db()
     if request.method=='POST':
-        code=''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', k=8))
-        d.execute("INSERT INTO vouchers(owner_id,code,package,price,status) VALUES(?,?,?,?,?)",(o['id'],code,request.form['package'],request.form['price'],'Unused')); d.commit(); return redirect('/vouchers')
-    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=?", (o['id'],)).fetchall()
+        import datetime, random as _r
+        pkg = request.form.get('package','DAILY')
+        qty = int(request.form.get('qty','10') or 10)
+        length = int(request.form.get('length','6') or 6)
+        fmt = request.form.get('format','lower')
+        now = datetime.datetime.now()
+        pr = d.execute("SELECT * FROM packages WHERE name=? AND owner_id=?", (pkg.split(' - ')[0], o['id'])).fetchone()
+        if fmt=='numbers': chars='123456789'
+        elif fmt=='upper': chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+        elif fmt=='lower': chars='abcdefghjkmnpqrstuvwxyz23456789'
+        else: chars='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+        for _ in range(qty):
+            code = ''.join(_r.choices(chars, k=length))
+            price = pr['price'] if pr else 1000
+            d.execute("INSERT INTO vouchers(owner_id,code,package,price,status) VALUES(?,?,?,?,?)",(o['id'],code,pkg,price,'PROVISIONED'))
+        d.commit(); return redirect('/vouchers')
+    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall()
     ps=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
+    import datetime as _dt
+    rows=""
+    for v in vs:
+        now=_dt.datetime.now().strftime("%d %b %Y %H:%M")
+        rows+=f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td style='color:#22c55e'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><span style='background:#e2e8f0;color:#111;padding:4px 10px;border-radius:20px;font-size:12px'>PROVISIONED</span></td><td>{now}</td><td style='color:#22c55e'>{now}</td><td>Mobile Money Sale</td><td>N/A</td><td>{now}</td><td>...</td></tr>"
     opts="".join([f"<option>{p['name']} - {p['price']}</option>" for p in ps])
-    rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td><b>{v['code']}</b></td><td>{v['package']}</td><td>UGX {v['price']}</td><td>{v['status']}</td></tr>" for v in vs])
-    return f"<html><head><meta name='viewport' content='width=device-width,initial-scale=1'>{BASE_CSS}</head><body>{BASE_JS}<div class='wrap'>{sidebar(o,'vouchers')}<div class='main'>{topbar(o)}<h1>Manage Vouchers</h1><p style='color:#94a3b8'>Create and manage vouchers.</p><div style='display:flex;gap:10px;margin:15px 0'><input placeholder='Filter vouchers...' style='flex:1' onkeyup=\"var q=this.value.toLowerCase();document.querySelectorAll('#ptable tr').forEach(function(r){{r.style.display=r.innerText.toLowerCase().includes(q)?'':'none'}})\"><button onclick=\"document.getElementById('addForm').style.display=document.getElementById('addForm').style.display=='block'?'none':'block'\">+ Create Voucher</button><button style='background:#1e293b;color:white;border:1px solid #334155'>Columns ▾</button></div><div id='addForm' style='display:none;background:#1e293b;border-radius:12px;padding:15px;margin-bottom:12px'><form method='POST'><select name='package'>{opts}</select><input name='price' placeholder='Price' type='number' required><button>Create Voucher</button></form></div><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Code</th><th>Package</th><th>Price</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(vs)} row(s) selected.</p><div style='text-align:right'><button class='pgbtn'>Previous</button> <button class='pgbtn'>Next</button></div></div></div></body></html>"
-
+    popup="<div id='addForm' style='display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;overflow-y:auto'><div style='background:#0f172a;max-width:480px;margin:20px auto;border-radius:16px;padding:20px'><div style='display:flex;justify-content:space-between'><h2 style='flex:1;text-align:center;margin:0'>Generate Vouchers</h2><span onclick=\"document.getElementById('addForm').style.display='none'\" style='cursor:pointer;font-size:22px'>X</span></div><form method='POST'><p>Voucher Format</p><select name='format'><option value='lower'>Alphanumeric lowercase (0-9a-z)</option><option value='upper'>Alphanumeric uppercase (0-9A-Z)</option><option value='numbers'>Numbers only (0-9)</option><option value='both'>Alphanumeric mixed (0-9a-zA-Z)</option></select><p>Number to Generate</p><input name='qty' type='number' value='10' min='1' max='500'><p>Profile/Package</p><div style='display:flex;gap:10px'><select name='package' style='flex:1'>"+opts+"</select><a href='/packages'><button type='button' style='background:#1e293b;color:white;border:1px solid #334155'>+</button></a></div><p>Voucher Code Length</p><select name='length'><option value='6'>6 characters</option><option value='8'>8 characters</option><option value='10'>10 characters</option><option value='12'>12 characters</option></select><small style='color:#94a3b8'>Use more characters, short codes can be easily guessed.</small><p>Note</p><input name='note' placeholder='Common notes for the batch (optional)'><p onclick=\"document.getElementById('advV').style.display=document.getElementById('advV').style.display=='block'?'none':'block'\" style='cursor:pointer;display:flex;justify-content:space-between'>Advanced Options <span>></span></p><div id='advV' style='display:none'><p>Use Case</p><select name='usecase'><option>Mobile Money Sale</option><option>Free</option><option>Staff</option></select><p>Expires After</p><select><option>Never</option><option>7 Days</option><option>30 Days</option></select></div><br><div style='display:flex;gap:10px;justify-content:flex-end'><button type='button' onclick=\"document.getElementById('addForm').style.display='none'\" style='background:#1e293b;color:white;border:1px solid #334155'>Cancel</button><button>Generate Vouchers</button></div></form></div></div>"
+    html="<html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"+BASE_CSS+"</head><body>"+BASE_JS+"<div class='wrap'>"+sidebar(o,'vouchers')+"<div class='main'>"+topbar(o)
+    html+="<div style='display:flex;gap:20px;color:#94a3b8;margin-bottom:15px'><b style='color:white'>All</b><span>Created by Admin</span><span>System Generated</span><span>Not Used</span><span>Expired</span><span>Trash</span><span style='margin-left:auto'>Pick date made</span></div>"
+    html+="<div style='display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap'><input placeholder='Search by username, note, ...' style='flex:1;min-width:200px' onkeyup=\"var q=this.value.toLowerCase();document.querySelectorAll('#ptable tr').forEach(function(r){r.style.display=r.innerText.toLowerCase().includes(q)?'':'none'})\"><button style='background:#1e293b;color:white;border:1px solid #334155'>Status</button><button style='background:#1e293b;color:white;border:1px solid #334155'>Package</button><button onclick=\"document.getElementById('addForm').style.display='block'\" style='margin-left:auto'>Generate</button><button style='background:#1e293b;color:white;border:1px solid #334155'>Download by Note</button><button style='background:#1e293b;color:white;border:1px solid #334155'>Export CSV</button><button style='background:#1e293b;color:white;border:1px solid #334155'>View</button></div>"
+    html+="<table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Username</th><th>Package</th><th>Status</th><th>First Login</th><th>Expires On</th><th>Use Case</th><th>Note</th><th>Created On</th><th></th></tr></thead><tbody id='ptable'>"+rows+"</tbody></table><p id='selCount' style='color:#94a3b8'>0 of "+str(len(vs))+" row(s) selected.</p><div style='text-align:right'><button class='pgbtn'>Previous</button> <button class='pgbtn'>Next</button></div></div></div>"+popup+"</body></html>"
+    return html
 if __name__=='__main__':
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT',5000)))
