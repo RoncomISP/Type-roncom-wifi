@@ -260,6 +260,18 @@ def support():
         badge="<span class='badge'>OPEN</span>" if st=="OPEN" else "<span class='badge-yellow'>IN PROGRESS</span>" if st=="IN PROGRESS" else "<span class='badge-green'>SOLVED</span>"
         rows+=f"<tr><td><b>{tid}</b></td><td>{subj}</td><td>{cust}</td><td>{pri}</td><td>{badge}</td><td style='color:#94a3b8'>{when}</td></tr>"
     body=f"<div class='card'><div style='display:flex;justify-content:space-between;align-items:center'><h2 style='margin:0'>Tickets</h2><button onclick=\"document.getElementById('newTicket').style.display='block'\">+ New Ticket</button></div><table style='margin-top:12px'><thead><tr><th>ID</th><th>Subject</th><th>Customer</th><th>Priority</th><th>Status</th><th>Time</th></tr></thead><tbody id='ptable'>{rows}</tbody></table></div><br><div id='newTicket' style='display:none' class='card red-top'><h2 style='margin:0'>New Ticket</h2><form method='POST'><p>Customer Name</p><input name='name' placeholder='e.g DEUSE' required><p>Subject</p><input name='subject' placeholder='e.g Voucher not working' required><p>Priority</p><select name='priority'><option>Low</option><option selected>Medium</option><option>High</option></select><p>Message</p><textarea name='message' rows='3' required></textarea><br><button style='width:100%'>Create Ticket</button></form></div>"
+        # ===== 2 SECTIONS AT BOTTOM OF SUPPORT HUB =====
+    cnt2=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    pkgs2=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
+    top2=[]
+    for p in pkgs2:
+        c=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=? AND package LIKE ?", (o['id'], p['name']+"%")).fetchone()[0]
+        rev=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=? AND package LIKE ?", (o['id'], p['name']+"%")).fetchone()[0]
+        top2.append((p['name'], c, rev))
+    top2=sorted(top2, key=lambda x: x[1], reverse=True)
+    top_rows2="".join([f"<tr><td><b>{n}</b></td><td>{c} sold</td><td>UGX {r:,}</td></tr>" for n,c,r in top2]) or "<tr><td colspan='3' style='color:#94a3b8'>No data yet</td></tr>"
+    bars2="".join([f"<div style='display:flex;flex-direction:column;align-items:center;gap:4px'><div class='bar' style='height:{h*3}px'></div><small style='color:#94a3b8'>{d_}</small></div>" for h,d_ in [(12,'Mon'),(18,'Tue'),(15,'Wed'),(28,'Thu'),(35,'Fri'),(52,'Sat'),(48,'Sun')]])
+    body += f"<br><hr style='border:1px solid #334155'><h2>📊 Usage Analytics</h2><div class='card'><h2 style='margin:0'>Data Usage - This Week</h2><div style='display:flex;gap:18px;align-items:flex-end;height:170px;margin-top:20px;justify-content:space-between'>{bars2}</div><p style='color:#94a3b8;font-size:12px'>🔴 Data used per day • Peak on Saturday</p></div><br><div class='card'><h2 style='margin:0'>Top Packages</h2><p style='color:#94a3b8'>Which package sells most</p><table><thead><tr><th>Package</th><th>Sold</th><th>Revenue</th></tr></thead><tbody>{top_rows2}</tbody></table></div>"
     return page(o,'support','Support Hub',body)
 @app.route('/analytics')
 def analytics():
