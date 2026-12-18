@@ -45,7 +45,7 @@ def send_otp_email(to_email, code):
         return True
     except Exception as e:
         print("Email error:", e)
-        print("OTP for" to_email, code, flush=True)
+        print("OTP for", to_email, code, flush=True)
         return False
 
 def db():
