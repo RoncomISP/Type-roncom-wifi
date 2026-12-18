@@ -1,240 +1,183 @@
-from flask import Flask, request, render_template_string, redirect
-import sqlite3
-import random
-import string
-import datetime
+# RONCOM PRO - Multi-Tenant WiFi Billing
+# Fees: MoMo voucher = 100 UGX, Paper voucher = 30 UGX. No monthly rent.
+# Run: pip install flask && python app.py
+import sqlite3, secrets, hashlib, datetime
+from flask import Flask, request, redirect, session, render_template_string, g
 
 app = Flask(__name__)
-PAY_NUMBER = "0200930033"  # Your MoMo number
+app.secret_key = "roncom-pro-2026-secret-change-me"
+DB = "roncom.db"
+MOMO_FEE = 100
+PAPER_FEE = 30
 
+def db():
+    if 'db' not in g:
+        g.db = sqlite3.connect(DB); g.db.row_factory = sqlite3.Row
+    return g.db
+@app.teardown_appcontext
+def close(e):
+    d=g.pop('db',None)
+    if d: d.close()
 
-def init_db():
-    conn = sqlite3.connect('roncom.db')
-    conn.execute('CREATE TABLE IF NOT EXISTS vouchers (code TEXT, plan TEXT, price INTEGER, status TEXT, created TEXT, expiry TEXT, phone TEXT, txid TEXT)')
-    # Auto-fix old database: add txid column if missing
-    try:
-        conn.execute('ALTER TABLE vouchers ADD COLUMN txid TEXT')
-    except:
-        pass
-    conn.execute('CREATE TABLE IF NOT EXISTS logins (code TEXT, time TEXT)')
-    conn.commit()
-    conn.close()
+def init():
+    d=sqlite3.connect(DB); c=d.cursor()
+    c.execute("CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY, name TEXT, phone TEXT, wifi_name TEXT, password TEXT, created TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS vouchers(id INTEGER PRIMARY KEY, owner_id INTEGER, code TEXT UNIQUE, package TEXT, price INTEGER, type TEXT, fee INTEGER, owner_gets INTEGER, status TEXT, created TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS tenants(id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT, phone TEXT, room TEXT, plan TEXT, price INTEGER, due_date TEXT, paid INTEGER DEFAULT 0, status TEXT DEFAULT 'active')")
+    c.execute("CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY, owner_id INTEGER, voucher_code TEXT, user_ip TEXT, data_used_mb INTEGER DEFAULT 0, online INTEGER DEFAULT 1, started TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY, owner_id INTEGER, name TEXT, price INTEGER, duration TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS transactions(id INTEGER PRIMARY KEY, owner_id INTEGER, amount INTEGER, fee INTEGER, net INTEGER, type TEXT, description TEXT, created TEXT)")
+    c.execute("SELECT * FROM owners WHERE phone='0700000000'")
+    if not c.fetchone():
+        c.execute("INSERT INTO owners(name,phone,wifi_name,password,created) VALUES(?,?,?,?,?)",("RONCOM Super Admin","0700000000","RONCOM",hashlib.sha256(b"roncom123").hexdigest(),str(datetime.date.today())))
+    d.commit(); d.close()
+init()
+def h(p): return hashlib.sha256(p.encode()).hexdigest()
+def current_owner():
+    if 'owner_id' not in session: return None
+    return db().execute("SELECT * FROM owners WHERE id=?", (session['owner_id'],)).fetchone()
+def is_super(o): return o and o['phone']=='0700000000'
 
-
-init_db()
-
-PLANS = {"3Hrs": (500, 3), "Daily": (1500, 24), "3 Days": (
-    3000, 72), "Weekly": (6000, 168), "Monthly": (20000, 720)}
-
-LOGIN_PAGE = """
-<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RONCOM WiFi</title>
-<style>
-*{box-sizing:border-box}
-body{font-family:Arial;background:#000;margin:0;padding:15px}
-.card{background:#0A0A0A;max-width:400px;margin:auto;border-radius:20px;padding:22px;border:1px solid #222;box-shadow:0 0 30px rgba(255,0,0,0.25)}
-.logo{text-align:center;font-size:54px;font-weight:900;font-family:'Arial Black',Arial,sans-serif;letter-spacing:-2px;margin:0}
-.logo .r{color:#FF0000;text-shadow:0 0 25px rgba(255,0,0,0.7)}.logo .c{color:#FFF}
-.wifi{text-align:center;color:#FF0000;font-size:30px;margin:2px 0}
-.sub{text-align:center;color:#A1A1AA;font-size:13px}
-.top{display:flex;gap:8px;margin-top:15px}
-.top input{flex:1;padding:14px;border:1px solid #333;border-radius:10px;background:#111;color:white}
-.top button{background:#FF0000;color:white;border:0;padding:14px 20px;border-radius:10px;font-weight:900}
-.find{display:block;text-align:center;background:#111;color:#fff;padding:10px;border-radius:20px;font-size:12px;margin:12px 0;text-decoration:none;border:1px solid #333}
-.title{text-align:center;font-size:12px;color:#A1A1AA;margin:12px 0}
-.pkg{display:flex;align-items:center;justify-content:space-between;background:#111;padding:14px;border-radius:12px;margin-bottom:8px;border:1px solid #222}
-.pkg b{font-size:14px;color:white}.pkg small{color:#A1A1AA}.price{color:#FF0000;font-weight:900}
-.buy{background:#FF0000;color:white;border:0;padding:9px 20px;border-radius:20px;font-weight:900;text-decoration:none;font-size:13px}
-.accept{background:#111;padding:13px;border-radius:12px;text-align:center;font-size:12px;margin-top:10px;color:white;border:1px solid #222}
-.accept b{color:#FF0000}.accept span{color:#FFCC00;font-weight:bold}
-.support{text-align:center;font-size:11px;color:#A1A1AA;margin-top:12px}.support b{color:#FF0000;font-size:15px}
-</style></head><body>
-<div class="card">
-<p class="logo"><span class="r">RON</span><span class="c">com</span></p><p class="wifi">📶</p><p class="sub">Enjoy Unlimited Internet WI-FI</p>
-<form method="POST" action="/connect" class="top"><input name="code" placeholder="Enter your voucher code" required><button>Login</button></form>
-<a class="find" href="/find">🔍 Already bought? Find My Voucher</a>
-<p class="title">Select a package and pay with Mobile Money</p>
-<div class="pkg"><div><b>3Hrs</b><br><small>3 Hours</small></div><div class="price">UGX 500</div><a class="buy" href="/buy?plan=3Hrs">BUY</a></div>
-<div class="pkg"><div><b>Daily</b><br><small>1 Day</small></div><div class="price">UGX 1,500</div><a class="buy" href="/buy?plan=Daily">BUY</a></div>
-<div class="pkg"><div><b>3 Days</b><br><small>3 Days</small></div><div class="price">UGX 3,000</div><a class="buy" href="/buy?plan=3 Days">BUY</a></div>
-<div class="pkg"><div><b>Weekly</b><br><small>1 Week</small></div><div class="price">UGX 6,000</div><a class="buy" href="/buy?plan=Weekly">BUY</a></div>
-<div class="pkg"><div><b>Monthly</b><br><small>30 Days</small></div><div class="price">UGX 20,000</div><a class="buy" href="/buy?plan=Monthly">BUY</a></div>
-<div class="accept">We accept:<br><b>airtel</b> Money &nbsp; <span>MoMo</span> MTN</div>
-<p class="support">Need help? Contact support:<br><b>0200930033</b></p></div></body></html>
+BASE = """
+<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>
+<style>body{font-family:Arial;background:#0f172a;color:#fff;margin:0}.sidebar{width:230px;background:#1e293b;position:fixed;top:0;bottom:0;padding:20px}.sidebar a{color:#cbd5e1;display:block;padding:10px;text-decoration:none;border-radius:8px}.sidebar a:hover{background:#334155}.main{margin-left:250px;padding:20px}.card{background:#1e293b;padding:16px;border-radius:12px;margin:8px;display:inline-block;min-width:180px}.btn{background:#2563eb;color:#fff;padding:8px 14px;border:none;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}.btn-red{background:#dc2626}.btn-green{background:#16a34a}input,select{padding:10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;width:100%;margin:6px 0}table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:12px;overflow:hidden}th,td{padding:10px;text-align:left;border-bottom:1px solid #334155}</style></head>
+<body><div class='sidebar'><h2 style='color:#60a5fa'>RONCOM PRO</h2>
+<a href='/dashboard'>📊 Dashboard</a><a href='/vouchers'>🎟️ Vouchers</a><a href='/tenants'>🏠 Rent / Tenants</a><a href='/monitor'>📡 Monitor Live</a><a href='/packages'>📦 Packages</a><a href='/transactions'>💰 Transactions</a><a href='/fees'>💸 My Fees</a>
+{% if super %}<a href='/super'>👑 Super Admin - All Owners</a>{% endif %}
+<a href='/logout'>🚪 Logout</a></div><div class='main'>{{content|safe}}</div></body></html>
 """
-
-
-def page(title, body):
-    return f"""<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{{font-family:Arial;background:#000;color:white;padding:20px;text-align:center}}
-.card{{background:#0A0A0A;max-width:400px;margin:auto;padding:22px;border-radius:20px;border:1px solid #222}}
-input{{width:95%;padding:14px;border-radius:10px;border:1px solid #333;background:#111;color:white;margin:10px 0}}
-button{{background:#FF0000;color:white;border:0;padding:14px;width:100%;border-radius:10px;font-weight:900}}
-a{{color:#FF0000}} .paybox{{background:#111;padding:15px;border-radius:12px;border:1px dashed #FF0000}}
-.code{{font-size:28px;color:#FF0000;font-weight:900;background:#111;padding:15px;border-radius:12px;letter-spacing:2px}}
-.vbox{{background:#111;padding:14px;border-radius:12px;margin:8px 0;border:1px solid #333;text-align:left}}
-</style></head><body><div class="card"><h1 style="color:#FF0000">RON<span style="color:white">com</span></h1><h2>{title}</h2>{body}<br><a href="/">← Back to Login</a></div></body></html>"""
-
+def render(content, owner=None):
+    return render_template_string(BASE, content=content, super=is_super(owner))
 
 @app.route('/')
-def home(): return render_template_string(LOGIN_PAGE)
+def home():
+    return render("<h1>RONCOM PRO - Rent Your WiFi Billing System</h1><p>No monthly rent. Pay only per voucher: <b>MoMo 100 UGX</b> | <b>Paper 30 UGX</b></p><a class='btn' href='/register'>Create Owner Account</a> <a class='btn' href='/login'>Login</a><p>Super Admin Demo: 0700000000 / roncom123</p>")
 
+@app.route('/register', methods=['GET','POST'])
+def register():
+    if request.method=='POST':
+        d=db(); d.execute("INSERT INTO owners(name,phone,wifi_name,password,created) VALUES(?,?,?,?,?)",(request.form['name'],request.form['phone'],request.form['wifi_name'],h(request.form['password']),str(datetime.date.today()))); d.commit()
+        oid=d.execute("SELECT id FROM owners WHERE phone=?",(request.form['phone'],)).fetchone()[0]
+        for n,p,dur in [("3 Hours",500,"3h"),("Daily",1500,"24h"),("3 Days",3000,"3d"),("Weekly",6000,"7d"),("Monthly",20000,"30d")]:
+            d.execute("INSERT INTO packages(owner_id,name,price,duration) VALUES(?,?,?,?)",(oid,n,p,dur))
+        d.commit(); return redirect('/login')
+    return render("<h2>Register as WiFi Owner</h2><form method='post'><input name='name' placeholder='Your Name' required><input name='phone' placeholder='Phone' required><input name='wifi_name' placeholder='WiFi Name e.g. JOHN-WIFI' required><input type='password' name='password' placeholder='Password' required><button class='btn'>Create My Dashboard</button></form>")
 
-@app.route('/buy')
-def buy():
-    plan = request.args.get('plan', 'Daily')
-    price = PLANS.get(plan, (1500, 24))[0]
-    body = f"""<p style="color:#aaa">You selected <b>{plan} - UGX {price:,}</b></p>
-    <div class="paybox"><b>STEP 1: Send Money</b><br><br>Send <b style="color:#FF0000">UGX {price:,}</b> to<br><b style="font-size:24px"> {PAY_NUMBER} </b><br><small>RONCOM - MTN MoMo / Airtel Money</small><br><br>Use your phone: *165# or *185#</div><br>
-    <form method="POST" action="/buy_confirm"><input type="hidden" name="plan" value="{plan}">
-    <b>STEP 2: Enter Details</b><br>
-    <input name="phone" placeholder="Your phone e.g 0771234567" required>
-    <input name="txid" placeholder="MoMo Transaction ID e.g 1234567890" required>
-    <button>I HAVE PAID → GET CODE</button></form><p style="color:#aaa;font-size:12px">Your code will be PENDING until we confirm payment.<br>Usually approved in 1-2 minutes.</p>"""
-    return page(f"Buy {plan} - UGX {price:,}", body)
+@app.route('/login', methods=['GET','POST'])
+def login():
+    if request.method=='POST':
+        d=db(); o=d.execute("SELECT * FROM owners WHERE phone=? AND password=?",(request.form['phone'],h(request.form['password']))).fetchone()
+        if o: session['owner_id']=o['id']; return redirect('/dashboard')
+        return render("<p style='color:red'>Wrong phone/password</p><a href='/login'>Try again</a>")
+    return render("<h2>Login</h2><form method='post'><input name='phone' placeholder='Phone' required><input type='password' name='password' placeholder='Password' required><button class='btn'>Login</button></form>")
+@app.route('/logout')
+def logout(): session.clear(); return redirect('/')
 
+@app.route('/dashboard')
+def dashboard():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db()
+    if is_super(o):
+        owners=d.execute("SELECT * FROM owners").fetchall()
+        total_fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions").fetchone()['s']
+        total_v=d.execute("SELECT COUNT(*) c FROM vouchers").fetchone()['c']
+        content=f"<h1>Super Admin - RONCOM</h1><div class='card'><h3>Total Fees Earned</h3><h2>UGX {total_fees}</h2><p>100 MoMo / 30 Paper per voucher</p></div><div class='card'><h3>Total Vouchers</h3><h2>{total_v}</h2></div><div class='card'><h3>WiFi Owners</h3><h2>{len(owners)-1}</h2></div><h3>All Owners</h3><table><tr><th>Name</th><th>WiFi</th><th>Phone</th></tr>"
+        for x in owners:
+            if x['phone']!='0700000000': content+=f"<tr><td>{x['name']}</td><td>{x['wifi_name']}</td><td>{x['phone']}</td></tr>"
+        return render(content+"</table>",o)
+    vouchers=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()['c']
+    rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
+    fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
+    online=d.execute("SELECT COUNT(*) c FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchone()['c']
+    tenants=d.execute("SELECT COUNT(*) c FROM tenants WHERE owner_id=?", (o['id'],)).fetchone()['c']
+    content=f"<h1>Welcome, {o['name']} - {o['wifi_name']}</h1><p>🟢 Online: {online}</p><div class='card'><h3>Revenue (You Keep)</h3><h2>UGX {rev}</h2></div><div class='card'><h3>Fees Paid to RONCOM</h3><h2>UGX {fees}</h2><p>100 MoMo / 30 Paper</p></div><div class='card'><h3>Vouchers Sold</h3><h2>{vouchers}</h2></div><div class='card'><h3>Tenants</h3><h2>{tenants}</h2></div><h3>Quick Actions</h3><a class='btn' href='/vouchers'>+ Create Voucher</a> <a class='btn' href='/tenants'>+ Add Tenant</a> <a class='btn' href='/monitor'>Monitor Live</a>"
+    return render(content,o)
 
-@app.route('/buy_confirm', methods=['POST'])
-def buy_confirm():
-    plan = request.form.get('plan')
-    phone = request.form.get('phone')
-    txid = request.form.get('txid')
-    price, hours = PLANS.get(plan, (1500, 24))
-    now = datetime.datetime.now()
-    expiry = now + datetime.timedelta(hours=hours)
-    code = 'RC-' + \
-        ''.join(random.choices(string.ascii_uppercase+string.digits, k=5))
-    conn = sqlite3.connect('roncom.db')
-    # Check duplicate TXID
-    if conn.execute("SELECT code FROM vouchers WHERE txid=?", (txid,)).fetchone():
-        conn.close()
-        return page("❌ Already Used", "<p>This Transaction ID was already used. Check your MoMo SMS.</p>")
-    conn.execute("INSERT INTO vouchers VALUES (?,?,?,?,?,?,?,?)",
-                 (code, plan, price, 'PENDING', str(now), str(expiry), phone, txid))
-    conn.commit()
-    conn.close()
-    body = f"""<p>Plan: <b>{plan} - UGX {price:,}</b><br>Phone: {phone}<br>TXID: {txid}<br><br><span style="color:#FFCC00">⏳ WAITING FOR APPROVAL</span><br><small>We are checking your payment. Check Find My Voucher in 1-2 mins.</small></p><div class="code">{code}</div><p style="color:#aaa">Save this code! You will use it to login after approval.</p>"""
-    return page("✅ Request Received!", body)
+@app.route('/vouchers', methods=['GET','POST'])
+def vouchers():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db()
+    if request.method=='POST':
+        pkg=d.execute("SELECT * FROM packages WHERE id=? AND owner_id=?", (request.form['package_id'], o['id'])).fetchone()
+        typ=request.form['type']; fee=MOMO_FEE if typ=='Mobile Money' else PAPER_FEE
+        code=secrets.token_hex(3).upper()
+        d.execute("INSERT INTO vouchers(owner_id,code,package,price,type,fee,owner_gets,status,created) VALUES(?,?,?,?,?,?,?,?,?)",(o['id'],code,pkg['name'],pkg['price'],typ,fee,pkg['price']-fee,'unused',str(datetime.datetime.now())))
+        d.execute("INSERT INTO transactions(owner_id,amount,fee,net,type,description,created) VALUES(?,?,?,?,?,?,?)",(o['id'],pkg['price'],fee,pkg['price']-fee,typ,f"Voucher {code} - {pkg['name']}",str(datetime.datetime.now())))
+        d.commit(); return redirect('/vouchers')
+    pkgs=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
+    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 50", (o['id'],)).fetchall()
+    opts="".join([f"<option value='{p['id']}'>{p['name']} - UGX {p['price']}</option>" for p in pkgs])
+    content=f"<h1>Vouchers</h1><p>Fee: MoMo 100 | Paper 30 - You keep the rest</p><form method='post'><select name='package_id'>{opts}</select><select name='type'><option>Mobile Money</option><option>Paper</option></select><button class='btn'>Generate Voucher</button></form><table><tr><th>Code</th><th>Package</th><th>Price</th><th>Type</th><th>RONCOM Fee</th><th>You Get</th><th>Status</th></tr>"
+    for v in vs: content+=f"<tr><td><b>{v['code']}</b></td><td>{v['package']}</td><td>{v['price']}</td><td>{v['type']}</td><td>{v['fee']}</td><td>{v['owner_gets']}</td><td>{v['status']}</td></tr>"
+    return render(content+"</table>",o)
 
+@app.route('/tenants', methods=['GET','POST'])
+def tenants():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db()
+    if request.method=='POST':
+        d.execute("INSERT INTO tenants(owner_id,name,phone,room,plan,price,due_date,paid) VALUES(?,?,?,?,?,?,?,?)",(o['id'],request.form['name'],request.form['phone'],request.form['room'],request.form['plan'],request.form['price'],request.form['due'],1 if 'paid' in request.form else 0)); d.commit(); return redirect('/tenants')
+    ts=d.execute("SELECT * FROM tenants WHERE owner_id=?", (o['id'],)).fetchall()
+    content="<h1>Rent / Tenants</h1><form method='post'><input name='name' placeholder='Tenant Name' required><input name='phone' placeholder='Phone' required><input name='room' placeholder='House / Room' required><select name='plan'><option>Monthly</option><option>Weekly</option></select><input name='price' placeholder='Rent Price e.g. 20000' required><input type='date' name='due' required><label><input type='checkbox' name='paid' style='width:auto'> Paid?</label><button class='btn'>Add Tenant</button></form><table><tr><th>Name</th><th>Phone</th><th>Room</th><th>Plan</th><th>Rent</th><th>Due</th><th>Paid</th><th>Action</th></tr>"
+    for t in ts:
+        paid="✅ Paid" if t['paid'] else "🔴 NOT PAID"
+        content+=f"<tr><td>{t['name']}</td><td>{t['phone']}</td><td>{t['room']}</td><td>{t['plan']}</td><td>{t['price']}</td><td>{t['due_date']}</td><td>{paid}</td><td><a class='btn btn-red' href='/tenant/block/{t['id']}'>Block</a> <a class='btn btn-green' href='/tenant/pay/{t['id']}'>Mark Paid</a></td></tr>"
+    return render(content+"</table>",o)
+@app.route('/tenant/block/<int:id>')
+def block_tenant(id):
+    o=current_owner(); d=db(); d.execute("UPDATE tenants SET status='blocked', paid=0 WHERE id=? AND owner_id=?", (id,o['id'])); d.commit(); return redirect('/tenants')
+@app.route('/tenant/pay/<int:id>')
+def pay_tenant(id):
+    o=current_owner(); d=db(); d.execute("UPDATE tenants SET paid=1, status='active' WHERE id=? AND owner_id=?", (id,o['id'])); d.commit(); return redirect('/tenants')
 
-@app.route('/find', methods=['GET', 'POST'])
-def find():
-    if request.method == 'GET':
-        body = """<p style="color:#aaa">Enter phone you used to buy</p><form method="POST" action="/find"><input name="phone" placeholder="e.g 0771234567" required><button>FIND MY CODES</button></form>"""
-        return page("🔍 Find My Voucher", body)
-    phone = request.form.get('phone', '').strip()
-    conn = sqlite3.connect('roncom.db')
-    rows = conn.execute(
-        "SELECT code, plan, price, status, expiry, txid FROM vouchers WHERE phone=? ORDER BY rowid DESC", (phone,)).fetchall()
-    conn.close()
-    if not rows:
-        body = f"<p style='color:#FF0000'>No vouchers for {phone}</p><form method='POST' action='/find'><input name='phone' placeholder='e.g 0771234567' required><button>FIND AGAIN</button></form>"
-    else:
-        body = ""
-        for r in rows:
-            color = "#22C55E" if r[3] == "ACTIVE" else (
-                "#FFCC00" if r[3] == "PENDING" else "#FF0000")
-            note = "<br><small style='color:#FFCC00'>⏳ Waiting for approval - Check again in 1 min</small>" if r[
-                3] == "PENDING" else ""
-            body += f"<div class='vbox'><div style='color:#FF0000;font-weight:900;font-size:20px'>{r[0]}</div><div>{r[1]} - UGX {r[2]:,}<br>TXID: {r[5]}<br>Expires: {r[4][:16] if r[4] else '-'}<br>Status: <b style='color:{color}'>{r[3]}</b>{note}</div></div>"
-        body += f"<form method='POST' action='/find'><input type='hidden' name='phone' value='{phone}'><button>REFRESH STATUS</button></form>"
-    return page("🔍 Find My Voucher", body)
-
-
-@app.route('/connect', methods=['POST'])
+@app.route('/monitor')
+def monitor():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); s=d.execute("SELECT * FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchall()
+    content=f"<h1>📡 Live Monitor - {o['wifi_name']}</h1><p>Online Now: <b>{len(s)}</b></p><table><tr><th>Voucher</th><th>IP</th><th>Data</th><th>Started</th><th>Action</th></tr>"
+    for x in s: content+=f"<tr><td>{x['voucher_code']}</td><td>{x['user_ip']}</td><td>{x['data_used_mb']} MB</td><td>{x['started']}</td><td><a class='btn btn-red' href='/disconnect/{x['id']}'>Disconnect</a></td></tr>"
+    return render(content+"</table><p>Test: /connect?code=VOUCHERCODE</p>",o)
+@app.route('/disconnect/<int:id>')
+def disc(id):
+    o=current_owner(); d=db(); d.execute("UPDATE sessions SET online=0 WHERE id=? AND owner_id=?", (id,o['id'])); d.commit(); return redirect('/monitor')
+@app.route('/connect')
 def connect():
-    code = request.form.get('code', '').strip().upper()
-    conn = sqlite3.connect('roncom.db')
-    cur = conn.cursor()
-    cur.execute(
-        "SELECT plan, price, status, expiry FROM vouchers WHERE code=?", (code,))
-    row = cur.fetchone()
-    if not row:
-        return page("❌ Invalid Code!", "That code does not exist.")
-    if row[2] == 'PENDING':
-        return page("⏳ Not Approved Yet!", "Your payment is still waiting for approval.<br>Check Find My Voucher in 1-2 mins or call 0200930033.")
-    try:
-        exp = datetime.datetime.fromisoformat(row[3])
-        if datetime.datetime.now() > exp:
-            cur.execute(
-                "UPDATE vouchers SET status='EXPIRED' WHERE code=?", (code,))
-            conn.commit()
-            conn.close()
-            return page("❌ Code Expired!", "Buy a new one.")
-    except:
-        pass
-    if row[2] in ('USED', 'EXPIRED'):
-        return page(f"❌ Code {row[2]}!", "Buy a new one.")
-    cur.execute("UPDATE vouchers SET status='USED' WHERE code=?", (code,))
-    cur.execute("INSERT INTO logins VALUES (?,?)",
-                (code, str(datetime.datetime.now())))
-    conn.commit()
-    conn.close()
-    return page("✅ CONNECTED!", f"<h3>{row[0]} Activated - You are now online!</h3><div class='code'>{code}</div><p>Expires: {row[3][:16]}</p>")
+    code=request.args.get('code',''); d=db(); v=d.execute("SELECT * FROM vouchers WHERE code=?", (code,)).fetchone()
+    if not v: return "Invalid voucher code"
+    d.execute("INSERT INTO sessions(owner_id,voucher_code,user_ip,started) VALUES(?,?,?,?)",(v['owner_id'],code,request.remote_addr,str(datetime.datetime.now()))); d.execute("UPDATE vouchers SET status='used' WHERE code=?", (code,)); d.commit(); return f"Connected! Voucher {code} - {v['package']}"
+@app.route('/packages')
+def packages():
+    o=current_owner(); d=db(); ps=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
+    c="<h1>Packages</h1><table><tr><th>Name</th><th>Price</th><th>Duration</th></tr>"
+    for p in ps: c+=f"<tr><td>{p['name']}</td><td>{p['price']}</td><td>{p['duration']}</td></tr>"
+    return render(c+"</table>",o)
+@app.route('/transactions')
+def trans():
+    o=current_owner(); d=db(); ts=d.execute("SELECT * FROM transactions WHERE owner_id=? ORDER BY id DESC LIMIT 100", (o['id'],)).fetchall()
+    c="<h1>Transactions</h1><table><tr><th>Date</th><th>Description</th><th>Amount</th><th>RONCOM Fee</th><th>You Get</th></tr>"
+    for t in ts: c+=f"<tr><td>{t['created']}</td><td>{t['description']}</td><td>{t['amount']}</td><td>{t['fee']}</td><td><b>{t['net']}</b></td></tr>"
+    return render(c+"</table>",o)
+@app.route('/fees')
+def fees():
+    o=current_owner(); d=db(); ts=d.execute("SELECT * FROM transactions WHERE owner_id=?", (o['id'],)).fetchall()
+    total=sum(t['fee'] for t in ts)
+    return render(f"<h1>Fees You Paid to RONCOM</h1><h2>Total: UGX {total}</h2><p>MoMo: 100 per voucher | Paper: 30 per voucher | No monthly rent</p>",o)
+@app.route('/super')
+def super_admin():
+    o=current_owner()
+    if not is_super(o): return redirect('/dashboard')
+    d=db(); owners=d.execute("SELECT * FROM owners WHERE phone!='0700000000'").fetchall()
+    c="<h1>👑 Super Admin - All WiFi Owners & Your Fees</h1><table><tr><th>Owner</th><th>WiFi</th><th>Vouchers</th><th>Your Fees</th><th>Their Revenue</th></tr>"
+    for ow in owners:
+        vc=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (ow['id'],)).fetchone()['c']
+        fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (ow['id'],)).fetchone()['s']
+        rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (ow['id'],)).fetchone()['s']
+        c+=f"<tr><td>{ow['name']}<br>{ow['phone']}</td><td>{ow['wifi_name']}</td><td>{vc}</td><td><b>UGX {fees}</b></td><td>UGX {rev}</td></tr>"
+    return render(c+"</table>",o)
 
-
-@app.route('/admin')
-def admin():
-    conn = sqlite3.connect('roncom.db')
-    rows = conn.execute(
-        "SELECT * FROM vouchers ORDER BY rowid DESC").fetchall()
-    total = conn.execute(
-        "SELECT SUM(price) FROM vouchers WHERE status IN ('USED','ACTIVE')").fetchone()[0] or 0
-    pending = conn.execute(
-        "SELECT COUNT(*) FROM vouchers WHERE status='PENDING'").fetchone()[0]
-    conn.close()
-    html = "<body style='font-family:Arial;background:#000;color:white;padding:15px'><h1 style='color:#FF0000'>RON<span style='color:white'>com</span> ADMIN</h1>"
-    html += f"<h3>Sales: UGX {total:,} | Pending Approval: <span style='color:#FFCC00'>{pending}</span> | Total: {len(rows)}</h3><p>Check MoMo SMS on 0200930033 then APPROVE</p>"
-    html += "<form method='POST' action='/generate'><select name='plan' style='padding:12px;width:100%;background:#111;color:white'>"
-    for k, (v, h) in PLANS.items():
-        html += f"<option value='{k}'>{k} - {v}</option>"
-    html += "</select><br><br><input name='qty' type='number' value='5' style='padding:12px;width:95%;background:#111;color:white'><br><br><button style='background:#FF0000;color:white;padding:13px;width:100%;border:0;border-radius:8px;font-weight:900'>GENERATE VOUCHERS</button></form><hr>"
-    html += "<table width='100%' style='font-size:12px'><tr><th>Code</th><th>Plan</th><th>Phone</th><th>TXID</th><th>Status</th><th>Action</th></tr>"
-    for r in rows:
-        color = '#22C55E' if r[3] == 'ACTIVE' else (
-            '#FFCC00' if r[3] == 'PENDING' else '#FF0000')
-        action = f"<a href='/approve/{r[0]}' style='background:#22C55E;color:white;padding:6px 10px;border-radius:6px;text-decoration:none'>APPROVE</a> <a href='/reject/{r[0]}' style='background:#FF0000;color:white;padding:6px 10px;border-radius:6px;text-decoration:none'>REJECT</a>" if r[3] == 'PENDING' else "-"
-        txid = r[7] if len(r) > 7 else "-"
-        html += f"<tr><td><b>{r[0]}</b></td><td>{r[1]}</td><td>{r[6] or '-'}</td><td>{txid}</td><td style='color:{color}'><b>{r[3]}</b></td><td>{action}</td></tr>"
-    html += "</table></body>"
-    return html
-
-
-@app.route('/approve/<code>')
-def approve(code):
-    conn = sqlite3.connect('roncom.db')
-    conn.execute("UPDATE vouchers SET status='ACTIVE' WHERE code=?", (code,))
-    conn.commit()
-    conn.close()
-    return redirect('/admin')
-
-
-@app.route('/reject/<code>')
-def reject(code):
-    conn = sqlite3.connect('roncom.db')
-    conn.execute("UPDATE vouchers SET status='REJECTED' WHERE code=?", (code,))
-    conn.commit()
-    conn.close()
-    return redirect('/admin')
-
-
-@app.route('/generate', methods=['POST'])
-def generate():
-    plan = request.form.get('plan')
-    qty = int(request.form.get('qty', 1))
-    price, hours = PLANS.get(plan, (1500, 24))
-    now = datetime.datetime.now()
-    expiry = now + datetime.timedelta(hours=hours)
-    conn = sqlite3.connect('roncom.db')
-    for _ in range(qty):
-        code = 'RC-' + \
-            ''.join(random.choices(string.ascii_uppercase+string.digits, k=5))
-        conn.execute("INSERT INTO vouchers VALUES (?,?,?,?,?,?,?,?)", (code,
-                     plan, price, 'ACTIVE', str(now), str(expiry), 'ADMIN', 'ADMIN'))
-    conn.commit()
-    conn.close()
-    return redirect('/admin')
-
-
-if __name__ == '__main__':
+if __name__=='__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
