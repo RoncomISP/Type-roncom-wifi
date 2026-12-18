@@ -18,15 +18,30 @@ EMAIL_PASS = os.environ.get("EMAIL_PASS", "")
 
 def send_otp_email(to_email, code):
     if not EMAIL_USER or not EMAIL_PASS:
+        print(f"OTP for {to_email}: {code}")
         return False
     try:
-        msg = MIMEText(f"Your RONCOM PRO OTP code is: {code}\nValid for 5 minutes. Do not share it.")
-        msg['Subject'] = "Your RONCOM OTP Code"
-        msg['From'] = EMAIL_USER
-        msg['To'] = to_email
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as s:
-            s.login(EMAIL_USER, EMAIL_PASS)
-            s.send_message(msg)
+        html = f"""
+        <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden">
+          <div style="background:#0f5132;padding:28px;text-align:center">
+            <div style="color:#fff;font-size:28px;font-weight:900;letter-spacing:1px">RONCOM <span style="color:#ffc107">PRO</span></div>
+            <div style="color:#c8e6c9;font-size:13px;margin-top:4px">WiFi Billing System</div>
+          </div>
+          <div style="padding:32px;text-align:center">
+            <h2 style="margin:0;color:#111">Confirm it's you</h2>
+            <p style="color:#555;line-height:1.6">Hi,<br>Here is the security code needed to log into your RONCOM PRO account.<br><b>Do NOT share this code with anyone.</b></p>
+            <div style="background:#f4f4f4;border:1px dashed #0f5132;border-radius:10px;padding:18px;font-size:34px;font-weight:900;letter-spacing:8px;color:#0f5132;margin:20px 0">{code}</div>
+            <p style="color:#888;font-size:12px">This code expires in 10 minutes. If you didn't request this, ignore this email.<br><br>© 2026 RONCOM PRO - Roncom Networking Engineer</p>
+          </div>
+        </div>
+        """
+        msg = MIMEText(html, "html")
+        msg["Subject"] = "RONCOM PRO - Your Login Code"
+        msg["From"] = f"RONCOM PRO <{EMAIL_USER}>"
+        msg["To"] = to_email
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+            server.login(EMAIL_USER, EMAIL_PASS)
+            server.send_message(msg)
         return True
     except Exception as e:
         print("Email error:", e)
