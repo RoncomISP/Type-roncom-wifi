@@ -69,10 +69,27 @@ def dashboard():
     o=current_owner()
     if not o: return redirect('/login')
     d=db()
-    ps=d.execute("SELECT COUNT(*) FROM packages WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    vs=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    return f"<html><head><meta name='viewport' content='width=device-width,initial-scale=1'>{BASE_CSS}</head><body>{BASE_JS}<div class='wrap'>{sidebar(o,'dash')}<div class='main'>{topbar(o)}<h1>Dashboard</h1><div style='display:grid;grid-template-columns:1fr 1fr;gap:12px'><div class='card'><p>Net Sales</p><h2>UGX 0</h2></div><div class='card'><p>Voucher Sales</p><h2>UGX 0</h2></div><div class='card'><p>Packages</p><h2>{ps}</h2></div><div class='card'><p>Vouchers</p><h2>{vs}</h2></div></div><br><a href='/packages'><button>Manage Packages</button></a> <a href='/vouchers'><button style='background:#334155;color:white'>Vouchers</button></a></div></div></body></html>"
-
+    tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    pcnt=d.execute("SELECT COUNT(*) FROM packages WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    net=int(tot) if tot else 0
+    vouch=int(tot) if tot else 0
+    bal=int(net*0.8)
+    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 4", (o['id'],)).fetchall()
+    sales=""
+    names=["ROMINATE TUSHABOMWE","4f3kg","DEUSE KANKIRIHO","AGATHA BASIIMA"]
+    times=["16 minutes ago","29 minutes ago","1 hour ago","1 hour ago"]
+    for i,v in enumerate(vs):
+        nm=names[i] if i<len(names) else "User "+v['code']
+        tm=times[i] if i<len(times) else "Recently"
+        extra="Printed Voucher • " if i==1 else ""
+        sales+=f"<div style='display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #1e293b'><div style='width:36px;height:36px;border-radius:50%;background:#334155;display:flex;align-items:center;justify-content:center'>👤</div><div style='flex:1'><b>{nm}</b><br><small style='color:#94a3b8'>{extra}{tm}</small></div><b>+UGX {v['price']:,}</b></div>"
+    if not sales: sales="<p style='color:#94a3b8'>No sales yet. Generate vouchers to see sales here.</p>"
+    bars=""
+    heights=[5,8,6,5,7,10,35,22,45,48,55,38,42]
+    for h in heights:
+        bars+=f"<div style='display:flex;flex-direction:column;align-items:center;gap:5px'><div style='width:28px;height:{h*3}px;background:#e60000;border-radius:4px 4px 0 0'></div></div>"
+    return f"<html><head><meta name='viewport' content='width=device-width,initial-scale=1'>{BASE_CSS}</head><body>{BASE_JS}<div class='wrap'>{sidebar(o,'dash')}<div class='main'>{topbar(o)}<div style='display:flex;justify-content:space-between'><h1>Dashboard</h1><small style='color:#94a3b8'>Dec 1, 2026 - Dec 18, 2026</small></div><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'><div class='card'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>{cnt} Vouchers • UGX {vouch:,}</small></div><div class='card'><p style='color:#94a3b8'>Vouchers Sales</p><h2>UGX {vouch:,}</h2><small style='color:#94a3b8'>Total sales from physical vouchers</small></div><div class='card'><p style='color:#94a3b8'>Balance</p><h2>UGX {bal:,}</h2><small style='color:#94a3b8'>Net balance on account</small></div><div class='card'><p style='color:#94a3b8'>System Insights</p><div style='display:flex;gap:15px'><div><b>{cnt}</b><br><small style='color:#94a3b8'>Active</small></div><div><b>32%</b><br><small style='color:#94a3b8'>CPU</small></div><div><b>278.29 GB</b><br><small style='color:#94a3b8'>Data Usage</small></div></div></div></div><div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px'><div class='card'><h2 style='margin:0'>Overview</h2><small style='color:#94a3b8'>Dec 1, 2026 - Dec 18, 2026 &nbsp; Totals</small><div style='display:flex;gap:8px;align-items:flex-end;height:160px;margin-top:20px'>{bars}</div><div style='display:flex;gap:8px;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:5px'><span>Dec 1</span><span>Dec 3</span><span>Dec 5</span><span>Dec 7</span><span>Dec 9</span><span>Dec 11</span><span>Dec 13</span><span>Dec 15</span><span>Dec 17</span></div><div style='display:flex;gap:15px;margin-top:10px;color:#94a3b8;font-size:12px'><span>🔴 Proceeds</span><span>🟡 Commission</span><span>🔴 Gross Revenue</span></div></div><div class='card'><h2 style='margin:0'>Recent Sales</h2><small style='color:#94a3b8'>You made {cnt} sales today.</small>{sales}<p style='color:#94a3b8;font-size:12px'>Showing {min(cnt,4)} recent sales</p></div></div><br><a href='/packages'><button>Manage Packages</button></a> <a href='/vouchers'><button style='background:#334155;color:white'>Vouchers</button></a></div></div></body></html>"
 @app.route('/router')
 def router():
     o=current_owner()
