@@ -238,5 +238,5 @@ def super_admin():
         c+=f"<tr><td>{ow['name']}<br>{ow['phone']}</td><td>{ow['email']}</td><td>{ow['wifi_name']}</td><td>{vc}</td><td><b>UGX {fees}</b></td><td>UGX {rev}</td></tr>"
     return render(c+"</table>",o)
 
-if __name__=='__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
