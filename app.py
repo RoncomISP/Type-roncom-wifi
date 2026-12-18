@@ -143,16 +143,20 @@ def dashboard():
         owners=d.execute("SELECT * FROM owners").fetchall()
         total_fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions").fetchone()['s']
         total_v=d.execute("SELECT COUNT(*) c FROM vouchers").fetchone()['c']
-        content=f"<h1>Super Admin - RONCOM</h1><div class='card'><h3>Total Fees Earned</h3><h2>UGX {total_fees}</h2><p>100 MoMo / 30 Paper per voucher</p></div><div class='card'><h3>Total Vouchers</h3><h2>{total_v}</h2></div><div class='card'><h3>WiFi Owners</h3><h2>{len(owners)-1}</h2></div><h3>All Owners</h3><table><tr><th>Name</th><th>Email</th><th>WiFi</th><th>Phone</th></tr>"
+        content="<h1>Super Admin - RONCOM</h1><div class='card'><h3>Total Fees Earned</h3><h2>"+str(total_fees)+"</h2></div>"
+        content+="<div class='card'><h3>Total Vouchers</h3><h2>"+str(total_v)+"</h2></div><table><tr><th>Name</th><th>Email</th></tr>"
         for x in owners:
-            if x['email']!='admin@roncom.com': content+=f"<tr><td>{x['name']}</td><td>{x['email']}</td><td>{x['wifi_name']}</td><td>{x['phone']}</td></tr>"
-        return render(content+"</table>",o)
+            if x['email']!='admin@roncom.com': content+="<tr><td>"+x['name']+"</td><td>"+x['email']+"</td></tr>"
+        content+="</table>"
+        return render(content,o)
     vouchers=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()['c']
     rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     online=d.execute("SELECT COUNT(*) c FROM sessions WHERE owner_id=? AND online=1", (o['id'],)).fetchone()['c']
     tenants=d.execute("SELECT COUNT(*) c FROM tenants WHERE owner_id=?", (o['id'],)).fetchone()['c']
-    content=f"<h1>Welcome, {o['name']} - {o['wifi_name']}</h1><p>🟢 Online: {online} | Email: {o['email']}</p><div class='card'><h3>Revenue (You Keep)</h3><h2>UGX {rev}</h2></div><div class='card'><h3>Fees Paid to RONCOM</h3><h2>UGX {fees}</h2><p>100 MoMo / 30 Paper</p></div><div class='card'><h3>Vouchers Sold</h3><h2>{vouchers}</h2></div><div class='card'><h3>Tenants</h3><h2>{tenants}</h2></div><h3>Quick Actions</h3><a class='btn' href='/vouchers'>+ Create Voucher</a> <a class='btn' href='/tenants'>+ Add Tenant</a> <a class='btn' href='/monitor'>Monitor Live</a>"
+    menu="<div style='background:#0f172a;color:white;padding:15px;min-width:180px'><h3 style='color:#38bdf8'>RONCOM</h3><p>Dashboard</p><a href='/dashboard' style='color:white;display:block;padding:6px'>📊 Dashboard</a><a href='/vouchers' style='color:white;display:block;padding:6px'>🎫 Vouchers</a><a href='/packages' style='color:white;display:block;padding:6px'>📦 Packages</a><a href='/transactions' style='color:white;display:block;padding:6px'>💳 Transactions</a><a href='/users' style='color:white;display:block;padding:6px'>👥 Users</a><a href='/sales' style='color:white;display:block;padding:6px'>💰 Sales</a><a href='/router' style='color:white;display:block;padding:6px'>📡 Router</a><a href='/analytics' style='color:white;display:block;padding:6px'>📈 Analytics</a><a href='/settings' style='color:white;display:block;padding:6px'>⚙️ Settings</a><a href='/support' style='color:white;display:block;padding:6px'>🛟 Support</a><a href='/logout' style='color:#f87171;display:block;padding:6px'>🚪 Logout</a></div>"
+    cards="<div style='padding:15px;flex:1'><h1>Welcome, "+o['name']+" - "+o['wifi_name']+"</h1><p>🟢 Online: "+str(online)+" | Email: "+o['email']+"</p><div style='display:flex;gap:10px;flex-wrap:wrap'><div class='card'><h3>Revenue</h3><h2>UGX "+str(rev)+"</h2></div><div class='card'><h3>Fees</h3><h2>UGX "+str(fees)+"</h2></div><div class='card'><h3>Vouchers</h3><h2>"+str(vouchers)+"</h2></div><div class='card'><h3>Users</h3><h2>"+str(tenants)+"</h2></div></div><br><a href='/vouchers'><button>Create Voucher</button></a> <a href='/packages'><button>Manage Packages</button></a></div>"
+    content="<div style='display:flex'>"+menu+cards+"</div>"
     return render(content,o)
 
 @app.route('/vouchers', methods=['GET','POST'])
