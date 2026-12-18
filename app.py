@@ -117,7 +117,7 @@ def login():
         session['pending_owner_id']=o['id']; session['pending_email']=o['email']; session['otp_code']=code; session['otp_verified']=False
         sent = send_otp_email(o['email'], code)
         return redirect('/verify-otp')
-    return render("<h2>Login with Email</h2><form method='post'><input type='email' name='email' placeholder='Email' required><input type='password' name='password' placeholder='Password' required><button class='btn'>Send OTP Code</button></form>")
+    return render("<h2>Login with Email</h2><form method='post'><input type='email' name='email' placeholder='Email' required><input type='password' name='password' placeholder='Password'><button class='btn'>Send OTP Code</button></form>")
 
 @app.route('/verify-otp', methods=['GET','POST'])
 def verify_otp():
