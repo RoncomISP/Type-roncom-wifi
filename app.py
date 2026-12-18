@@ -226,7 +226,7 @@ def settings_sms():
     o=current_owner()
     if not o: return redirect('/login')
     msg="<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ SMS saved!</p>" if request.method=='POST' else ""
-    body=f"""{msg}<div class='card red-top'><h2 style='margin:0'>💬 SMS Settings</h2><form method='POST'><p>SMS Provider</p><select name='prov'><option>Yo Uganda / Egosms</option><option>Africa's Talking</option><option>Twilio</option><option>Manual - Send Myself</option></select><p>API Key / Username</p><input name='apikey' placeholder='Paste API key'><p>Sender ID</p><input name='sender' value='RONCOM'><p>Voucher SMS Template</p><input name='tpl' value='Your RONCOM voucher: {{code}} - {{package}} UGX {{price}}.'><br><br><button style='width:100%;padding:14px'>Save SMS →</button></form></div>"""
+    body=f"""{msg}<div class='card red-top'><h2 style='margin:0'>SMS Settings</h2><form method='POST'><p>SMS Provider</p><select name='prov'><option>Yo Uganda / Egosms</option><option>Africa's Talking</option><option>Twilio</option><option>Manual - Send Myself</option></select><p>API Key / Username</p><input name='apikey' placeholder='Paste API key'><p>Sender ID</p><input name='sender' value='RONCOM'><p>Voucher SMS Template</p><input name='tpl' value='Your RONCOM voucher: {{code}} - {{package}} UGX {{price}}.'><br><br><button style='width:100%;padding:14px'>Save SMS →</button></form></div>"""
     return page(o,'settings','SMS Settings',body)
 @app.route('/settings/gateways', methods=['GET','POST'])
 def settings_gateways():
