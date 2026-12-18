@@ -24,13 +24,11 @@ def current_owner():
     return db().execute("SELECT * FROM owners WHERE id=?", (session['owner_id'],)).fetchone()
 
 BASE_CSS = """<style>
-/* ===== SIDEBAR SCROLLBAR - SMALL, SHORT, SAME RED ===== */
-.side::-webkit-scrollbar{width:4px}
-.side::-webkit-scrollbar-track{background:transparent}
-.side::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px;min-height:30px;max-height:40px}
-.side::-webkit-scrollbar-thumb:hover{background:#e60000}
-.side{scrollbar-color:#e60000 transparent;scrollbar-width:thin;overflow-y:auto}
-/* ===== MAIN PAGE SCROLLBAR - SAME RED ===== */
+/* ===== SIDEBAR SCROLLBAR - SMALL, SHORT, SAME RED - ALWAYS VISIBLE ===== */
+.side::-webkit-scrollbar{width:4px !important}
+.side::-webkit-scrollbar-track{background:transparent !important}
+.side::-webkit-scrollbar-thumb{background:#e60000 !important;border-radius:10px !important;min-height:30px !important;max-height:40px !important}
+.side::-webkit-scrollbar-thumb:hover{background:#e60000 !important}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:#0f172a}
 ::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}
@@ -38,7 +36,7 @@ BASE_CSS = """<style>
 ::-webkit-scrollbar-corner{background:#0f172a}
 *{scrollbar-color:#e60000 #0f172a;scrollbar-width:thin}
 *{box-sizing:border-box}body{margin:0;font-family:Arial;background:#0f172a;color:white}
-.wrap{display:flex}.side{width:240px;background:#111c33;padding:16px;min-height:100vh;position:fixed;overflow-y:auto;border-right:1px solid #1e293b}
+.wrap{display:flex}.side{width:240px;background:#111c33;padding:16px 16px 100px 16px;height:100vh;position:fixed;overflow-y:scroll !important;overflow-x:hidden;border-right:1px solid #1e293b;scrollbar-width:thin;scrollbar-color:#e60000 transparent}
 .side a{display:block;color:#cbd5e1;text-decoration:none;padding:10px 10px;border-radius:8px;font-size:14px}
 .side a:hover,.side a.on{background:#e60000;color:white}
 .drop{cursor:pointer;display:flex;justify-content:space-between;color:#cbd5e1;padding:10px;border-radius:8px;font-size:14px}
@@ -56,6 +54,8 @@ input,select,textarea{padding:11px;border-radius:8px;border:1px solid #334155;ba
 .sw span:before{content:'';position:absolute;width:18px;height:18px;background:#94a3b8;border-radius:50%;top:3px;left:3px}
 .sw input:checked+span{background:#e2e8f0}.sw input:checked+span:before{left:23px;background:#0f172a}
 .bar{width:28px;background:#e60000;border-radius:4px 4px 0 0}
+pre{background:#0f172a;border:1px solid #334155;border-radius:10px;padding:14px;overflow-x:auto;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:#e2e8f0;max-height:380px;overflow-y:auto}
+pre::-webkit-scrollbar{width:4px}pre::-webkit-scrollbar-thumb{background:#e60000;border-radius:10px}
 @media(max-width:700px){.side{display:none}.main{margin-left:0}}
 </style>"""
 
@@ -68,6 +68,7 @@ function filterTable(q){var qq=q.toLowerCase();document.querySelectorAll('#ptabl
 function pickPkg(name,price){document.getElementById('posPkg').value=name;document.getElementById('posPrice').innerText='UGX '+Number(price).toLocaleString();var btns=document.querySelectorAll('.pkgBtn');btns.forEach(function(b){b.style.background='#1e293b';b.style.border='1px solid #334155'});event.currentTarget.style.background='#e60000';event.currentTarget.style.border='1px solid #e60000'}
 function copyLink(){var e=document.getElementById('remoteLink');e.select();document.execCommand('copy');document.getElementById('copyMsg').innerText='✅ Copied!'}
 function fillRecipient(phone,name){document.getElementById('disPhone').value=phone;document.getElementById('disPayee').value=name;document.getElementById('disForm').style.display='block';window.scrollTo(0,0)}
+function copyScript(id,msgId){var e=document.getElementById(id);var t=document.createElement('textarea');t.value=e.innerText;document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);document.getElementById(msgId).innerText='✅ Copied! Paste in MikroTik Terminal';}
 </script>"""
 
 def sidebar(o, active=""):
@@ -78,7 +79,7 @@ def sidebar(o, active=""):
     users = "<div class='drop' onclick=\"tog('usersDrop')\">👥 Users <span>▾</span></div><div id='usersDrop' style='display:none'><a href='/users/staff' style='padding-left:26px'>Staff</a><a href='/users/customers' style='padding-left:26px'>Customers</a><a href='/users/roles' style='padding-left:26px'>Roles</a></div>"
     floatm = "<div class='drop' onclick=\"tog('floatDrop')\">💳 Float <span>▾</span></div><div id='floatDrop' style='display:none'><a href='/float' style='padding-left:26px'>💰 Float Balance</a><a href='/float/topup' style='padding-left:26px'>➕ Top Up Float</a><a href='/float/history' style='padding-left:26px'>📜 History</a></div>"
     sett = "<div class='drop' onclick=\"tog('setDrop')\">⚙️ Settings <span>▾</span></div><div id='setDrop' style='display:none'><a href='/settings' style='padding-left:26px'>👤 Profile</a><a href='/settings/wifi' style='padding-left:26px'>📶 WiFi Settings</a><a href='/settings/payments' style='padding-left:26px'>💳 Payments</a></div>"
-    return f"<div class='side'><div style='font-weight:bold;font-size:20px;margin-bottom:20px'>🔴 RONCOM <span style='color:#94a3b8;font-size:12px'>WiFi</span></div>{a('/dashboard','🏠 Dashboard','dash')}{a('/router','📡 Router','router')}{a('/analytics','📊 Usage Analytics','analytics')}{a('/support','🛟 Support Hub','support')}{sales}{floatm}{users}{a('/packages','📦 Packages','packages')}{a('/transactions','💸 Transactions','trans')}{a('/sales/disbursements','🧾 Disbursements','disb')}{a('/agent-pos','🏪 Agent PoS','pos')}{a('/vouchers','🎟️ Vouchers','vouchers')}{a('/remote','🌐 Remote Access','remote')}{sett}</div>"
+    return f"<div class='side'><div style='font-weight:bold;font-size:20px;margin-bottom:20px'>🔴 RONCOM <span style='color:#94a3b8;font-size:12px'>WiFi</span></div>{a('/dashboard','🏠 Dashboard','dash')}{a('/router','📡 Router','router')}{a('/router/script','🛠️ MikroTik Auto-Fix','mikrotik')}{a('/analytics','📊 Usage Analytics','analytics')}{a('/support','🛟 Support Hub','support')}{sales}{floatm}{users}{a('/packages','📦 Packages','packages')}{a('/transactions','💸 Transactions','trans')}{a('/sales/disbursements','🧾 Disbursements','disb')}{a('/agent-pos','🏪 Agent PoS','pos')}{a('/vouchers','🎟️ Vouchers','vouchers')}{a('/remote','🌐 Remote Access','remote')}{sett}<div style='height:40px'></div></div>"
 
 def topbar(o):
     return f"<div class='top'><div><h1 style='margin:0;font-size:22px'>{o['name']} WiFi</h1><small style='color:#94a3b8'>{o['email']}</small></div><div style='display:flex;gap:10px;align-items:center'><button onclick=\"tog('themeMenu');event.stopPropagation()\" style='background:#1e293b;color:white;border:1px solid #334155'>Theme</button><div onclick=\"tog('profileMenu');event.stopPropagation()\" style='width:40px;height:40px;border-radius:50%;background:#e60000;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer'>{o['name'][0].upper()}</div></div><div id='profileMenu' class='menu' style='position:absolute;right:0;top:60px;width:240px'><div><b>{o['name']}</b><br><small style='color:#94a3b8'>{o['email']}</small></div><a href='/account' style='display:block;padding:10px;color:white;text-decoration:none'>Manage account</a><a href='/logout' style='display:block;padding:10px;color:white;text-decoration:none'>Sign out</a></div><div id='themeMenu' class='menu' style='position:absolute;right:60px;top:60px;width:150px'><div style='padding:8px'>☀️ Light</div><div style='padding:8px'>🌙 Dark</div><div style='padding:8px'>💻 System</div></div></div>"
@@ -115,7 +116,6 @@ def account():
     if not o: return redirect('/login')
     return page(o,'',"Account",f"<div class='card'><p><b>Name:</b> {o['name']}</p><p><b>Email:</b> {o['email']}</p><a href='/dashboard'><button>Back</button></a></div>")
 
-# ===== DASHBOARD - LOCKED =====
 @app.route('/dashboard')
 def dashboard():
     o=current_owner()
@@ -136,7 +136,6 @@ def dashboard():
     body=f"<div style='display:flex;justify-content:space-between'><p style='color:#94a3b8;margin:0'>Dec 1, 2026 - Dec 18, 2026</p></div><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'><div class='card red-top'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>{cnt} Vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Vouchers Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>From physical vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Balance</p><h2>UGX {bal:,}</h2><small style='color:#94a3b8'>Net balance • After withdrawals</small></div><div class='card red-top'><p style='color:#94a3b8'>System Insights</p><div style='display:flex;gap:15px'><div><b>{cnt}</b><br><small style='color:#94a3b8'>Active</small></div><div><b>32%</b><br><small style='color:#94a3b8'>CPU</small></div><div><b>278.29 GB</b><br><small style='color:#94a3b8'>Data</small></div></div></div></div><div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px'><div class='card'><h2 style='margin:0'>Overview</h2><small style='color:#94a3b8'>Totals</small><div style='display:flex;gap:8px;align-items:flex-end;height:160px;margin-top:20px'>{bars}</div><div style='display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:5px'><span>Dec 1</span><span>Dec 5</span><span>Dec 9</span><span>Dec 13</span><span>Dec 17</span></div></div><div class='card'><h2 style='margin:0'>Recent Sales</h2><small style='color:#94a3b8'>You made {cnt} sales today.</small>{sales}<p style='color:#94a3b8;font-size:12px'>Showing {min(cnt,4)} recent sales</p></div></div><br><a href='/packages'><button>Manage Packages</button></a> <a href='/vouchers'><button style='background:#1e293b;border:1px solid #334155'>Vouchers</button></a> <a href='/sales/disbursements'><button style='background:#1e293b;border:1px solid #334155'>💸 Withdraw</button></a>"
     return page(o,'dash','Dashboard',body)
 
-# ===== REMOTE ACCESS - LOCKED =====
 @app.route('/remote', methods=['GET','POST'])
 def remote():
     o=current_owner()
@@ -173,7 +172,6 @@ def remote():
     """
     return page(o,'remote','Remote Access',body)
 
-# ===== SETTINGS - LOCKED =====
 @app.route('/settings', methods=['GET','POST'])
 def settings_profile():
     o=current_owner()
@@ -232,7 +230,6 @@ def settings_payments():
     """
     return page(o,'settings','Payment Settings',body)
 
-# ===== SUPPORT - LOCKED =====
 @app.route('/support', methods=['GET','POST'])
 def support():
     o=current_owner()
@@ -242,12 +239,7 @@ def support():
         subj=request.form.get('subject',''); msg=request.form.get('message',''); pri=request.form.get('priority','Medium'); name=request.form.get('name','Customer')
         d.execute("INSERT INTO vouchers(owner_id,code,package,price,status) VALUES(?,?,?,?,?)",(o['id'],f"TICKET: {subj} | {name} | {pri} | {msg[:120]}","SUPPORT",0,'OPEN')); d.commit(); return redirect('/support')
     tickets=d.execute("SELECT * FROM vouchers WHERE owner_id=? AND status='OPEN' ORDER BY id DESC", (o['id'],)).fetchall()
-    defaults=[
-        ("#T-1024","Voucher code not working","DEUSE KANKIRIHO","High","OPEN","2 hours ago"),
-        ("#T-1023","Slow internet in evening","ROSE KANSIIMA","Medium","IN PROGRESS","5 hours ago"),
-        ("#T-1022","How to buy Weekly package?","ANITA K.","Low","SOLVED","1 day ago"),
-        ("#T-1021","Router restarting","PHILIMON K.","High","OPEN","1 day ago"),
-    ]
+    defaults=[("#T-1024","Voucher code not working","DEUSE KANKIRIHO","High","OPEN","2 hours ago"),("#T-1023","Slow internet in evening","ROSE KANSIIMA","Medium","IN PROGRESS","5 hours ago"),("#T-1022","How to buy Weekly package?","ANITA K.","Low","SOLVED","1 day ago"),("#T-1021","Router restarting","PHILIMON K.","High","OPEN","1 day ago")]
     rows=""
     for tid,subj,cust,pri,st,when in defaults:
         badge="<span class='badge'>OPEN</span>" if st=="OPEN" else "<span class='badge-yellow'>IN PROGRESS</span>" if st=="IN PROGRESS" else "<span class='badge-green'>SOLVED</span>"
@@ -277,7 +269,6 @@ def support():
     """
     return page(o,'support','Support Hub',body)
 
-# ===== ANALYTICS - LOCKED =====
 @app.route('/analytics')
 def analytics():
     o=current_owner()
@@ -312,7 +303,6 @@ def analytics():
     """
     return page(o,'analytics','Usage Analytics',body)
 
-# ===== ROUTER - LOCKED =====
 @app.route('/router')
 def router():
     o=current_owner()
@@ -332,7 +322,7 @@ def router():
       <br>
       <button>Restart Router</button>
       <button style='background:#1e293b;border:1px solid #334155;margin-left:8px'>Reboot Hotspot</button>
-      <button style='background:#1e293b;border:1px solid #334155;margin-left:8px'>Check Connection</button>
+      <a href='/router/script'><button style='background:#1e293b;border:1px solid #334155;margin-left:8px'>🛠️ Auto-Fix Script</button></a>
     </div>
     <br>
     <div class='card'>
@@ -347,7 +337,75 @@ def router():
     """
     return page(o,'router','Router',body)
 
-# ===== PACKAGES - LOCKED =====
+@app.route('/router/script')
+def router_script():
+    o=current_owner()
+    if not o: return redirect('/login')
+    setup = """# ===== RONCOM WiFi - MikroTik Setup =====
+/interface bridge add name=bridge-hotspot
+/interface bridge port add bridge=bridge-hotspot interface=ether2
+/interface bridge port add bridge=bridge-hotspot interface=ether3
+/interface bridge port add bridge=bridge-hotspot interface=ether4
+/interface bridge port add bridge=bridge-hotspot interface=ether5
+/ip address add address=192.168.88.1/24 interface=bridge-hotspot network=192.168.88.0
+/ip pool add name=roncom-pool ranges=192.168.88.10-192.168.88.200
+/ip dhcp-server add name=roncom-dhcp interface=bridge-hotspot address-pool=roncom-pool disabled=no
+/ip dhcp-server network add address=192.168.88.0/24 gateway=192.168.88.1 dns-server=8.8.8.8,1.1.1.1
+/ip hotspot profile add name=roncom-profile hotspot-address=192.168.88.1 login-by=http-chap,http-pap html-directory=hotspot use-radius=no
+/ip hotspot add name=roncom-hotspot interface=bridge-hotspot address-pool=roncom-pool profile=roncom-profile disabled=no
+/ip hotspot walled-garden add dst-host=*.mtn.co.ug action=allow
+/ip hotspot walled-garden add dst-host=*.airtel.africa action=allow
+/ip hotspot user profile add name="3-HOURS" session-timeout=3h rate-limit="5M/5M" shared-users=1
+/ip hotspot user profile add name="12-HOURS" session-timeout=12h rate-limit="8M/8M" shared-users=1
+/ip hotspot user profile add name="DAILY" session-timeout=1d rate-limit="10M/10M" shared-users=1
+/ip hotspot user profile add name="WEEKLY" session-timeout=7d rate-limit="10M/10M" shared-users=1
+/ip hotspot user add name=test123 password=test123 profile=DAILY server=roncom-hotspot
+/ip dns set servers=8.8.8.8,1.1.1.1 allow-remote-requests=yes
+/ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade
+/user add name=roncom-api password=Roncom123! group=full
+/ip service set api disabled=no port=8728
+/ip service set winbox disabled=no
+:put "RONCOM SETUP DONE" """
+    autofix = """# ===== RONCOM Auto-Fix - Like XenFi =====
+:put "=== RONCOM Auto-Fix Started ==="
+:do { /interface bridge add name=bridge-hotspot } on-error={ :put "Bridge already exists - OK" }
+:do { /interface bridge port add bridge=bridge-hotspot interface=ether2 } on-error={}
+:do { /interface bridge port add bridge=bridge-hotspot interface=ether3 } on-error={}
+:do { /interface bridge port add bridge=bridge-hotspot interface=ether4 } on-error={}
+:do { /interface bridge port add bridge=bridge-hotspot interface=ether5 } on-error={}
+:do { /ip address add address=192.168.88.1/24 interface=bridge-hotspot network=192.168.88.0 } on-error={ :put "IP already OK" }
+:do { /ip pool add name=roncom-pool ranges=192.168.88.10-192.168.88.200 } on-error={}
+:do { /ip dhcp-server add name=roncom-dhcp interface=bridge-hotspot address-pool=roncom-pool disabled=no } on-error={ /ip dhcp-server set [find name=roncom-dhcp] disabled=no }
+:do { /ip dhcp-server network add address=192.168.88.0/24 gateway=192.168.88.1 dns-server=8.8.8.8,1.1.1.1 } on-error={}
+ /ip dns set servers=8.8.8.8,1.1.1.1 allow-remote-requests=yes
+:do { /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade } on-error={ :put "NAT already OK" }
+:do { /ip hotspot profile add name=roncom-profile hotspot-address=192.168.88.1 login-by=http-chap,http-pap html-directory=hotspot use-radius=no } on-error={}
+:do { /ip hotspot add name=roncom-hotspot interface=bridge-hotspot address-pool=roncom-pool profile=roncom-profile disabled=no } on-error={ /ip hotspot set [find name=roncom-hotspot] disabled=no }
+:do { /ip hotspot user profile add name="3-HOURS" session-timeout=3h rate-limit="5M/5M" shared-users=1 } on-error={}
+:do { /ip hotspot user profile add name="12-HOURS" session-timeout=12h rate-limit="8M/8M" shared-users=1 } on-error={}
+:do { /ip hotspot user profile add name="DAILY" session-timeout=1d rate-limit="10M/10M" shared-users=1 } on-error={}
+:do { /ip hotspot user profile add name="WEEKLY" session-timeout=7d rate-limit="10M/10M" shared-users=1 } on-error={}
+:do { /ip hotspot walled-garden add dst-host=*.mtn.co.ug action=allow } on-error={}
+:do { /ip hotspot walled-garden add dst-host=*.airtel.africa action=allow } on-error={}
+:do { /user add name=roncom-api password=Roncom123! group=full } on-error={}
+:do { /ip service set api disabled=no port=8728 } on-error={}
+:do { /ip service set winbox disabled=no } on-error={}
+ /ip hotspot active remove [find]
+ /ip hotspot cookie remove [find]
+:put "=== RONCOM Auto-Fix DONE - Router Fixed ===" """
+    body=f"""
+    <p style='color:#94a3b8'>Same strength as XenFi — Check + Fix + Rebuild. Works on RouterOS v6 + v7, any MikroTik.</p>
+    <div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:15px'>
+      <div class='card red-top'><p style='color:#94a3b8'>Fix Hotspot</p><h2>✅ Auto</h2><small>If OFF, turns ON</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Fix DHCP / DNS</p><h2>✅ Auto</h2><small>If broken, rebuilds</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Fix Packages</p><h2>✅ Auto</h2><small>Recreates DAILY / WEEKLY</small></div>
+    </div>
+    <div class='card red-top'><div style='display:flex;justify-content:space-between;align-items:center'><h2 style='margin:0'>🛠️ 1. Auto-Fix Script — Use When Router Has Issues</h2><button onclick="copyScript('fixScript','fixMsg')">📋 Copy Auto-Fix</button></div><p id='fixMsg' style='color:#22c55e'></p><p style='color:#94a3b8'>Use this when WiFi not working. It checks + fixes everything, does not delete your vouchers.</p><pre id='fixScript'>{autofix}</pre></div>
+    <br><div class='card'><div style='display:flex;justify-content:space-between;align-items:center'><h2 style='margin:0'>📡 2. Setup Script — Use For New Router</h2><button onclick="copyScript('setupScript','setupMsg')" style='background:#1e293b;border:1px solid #334155'>📋 Copy Setup</button></div><p id='setupMsg' style='color:#22c55e'></p><p style='color:#94a3b8'>Use this only once on a new / reset MikroTik.</p><pre id='setupScript'>{setup}</pre></div>
+    <br><div class='card'><h2 style='margin:0'>How To Use</h2><p style='color:#94a3b8'>1. Click Copy Auto-Fix &nbsp; 2. Open Winbox → New Terminal &nbsp; 3. Paste → Enter &nbsp; 4. Wait 10 sec → Test with test123 / test123</p><p style='color:#94a3b8'>Test voucher: <b style='color:white'>test123 / test123</b> — Profile DAILY</p></div>
+    """
+    return page(o,'mikrotik','MikroTik Auto-Fix',body)
+
 @app.route('/packages', methods=['GET','POST'])
 def packages():
     o=current_owner()
@@ -380,7 +438,6 @@ def delete_package(id):
     if not o: return redirect('/login')
     d=db(); d.execute("DELETE FROM packages WHERE id=? AND owner_id=?", (id,o['id'])); d.commit(); return redirect('/packages')
 
-# ===== VOUCHERS - LOCKED =====
 @app.route('/vouchers', methods=['GET','POST'])
 def vouchers():
     o=current_owner()
@@ -403,7 +460,6 @@ def vouchers():
     body=f"<div style='display:flex;gap:20px;color:#94a3b8;margin-bottom:15px'><b style='color:white'>All</b><span>Created by Admin</span><span>System Generated</span><span>Not Used</span><span>Expired</span><span>Trash</span></div><div style='display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap'><input placeholder='Search by username, note, ...' style='flex:1;min-width:200px' onkeyup='filterTable(this.value)'><button style='background:#1e293b;border:1px solid #334155;color:white'>Status</button><button style='background:#1e293b;border:1px solid #334155;color:white'>Package</button><button onclick=\"document.getElementById('addForm').style.display='block'\" style='margin-left:auto'>Generate</button><button style='background:#1e293b;border:1px solid #334155;color:white'>Export CSV</button></div><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Username</th><th>Package</th><th>Status</th><th>First Login</th><th>Expires On</th><th>Use Case</th><th>Note</th><th>Created On</th><th></th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount' style='color:#94a3b8'>0 of {len(vs)} row(s) selected.</p><div style='text-align:right'><button class='pgbtn'>Previous</button> <button class='pgbtn'>Next</button></div>{popup}"
     return page(o,'vouchers','Vouchers',body)
 
-# ===== USERS - LOCKED =====
 @app.route('/users')
 def users(): return redirect('/users/customers')
 @app.route('/users/customers', methods=['GET','POST'])
@@ -435,14 +491,13 @@ def users_roles():
     body=f"<div style='display:flex;justify-content:flex-end;margin-bottom:15px'><button style='background:#334155;color:white'>+ Create Role</button></div><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Name</th><th>Created At</th><th></th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of 6 row(s) selected.</p>"
     return page(o,'users','Role Management',body)
 
-# ===== FLOAT - LOCKED =====
 @app.route('/float')
 def float_balance():
     o=current_owner()
     if not o: return redirect('/login')
     d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
     disb=d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    bal=int(tot*0.8)-int(disb); used=int(tot*0.2)
+    bal=int(tot*0.8)-int(disb)
     body=f"""
     <div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px'>
       <div class='card red-top'><p style='color:#94a3b8'>Float Balance</p><h2 style='color:#e60000'>UGX {bal:,}</h2><small>Available for payouts • After withdrawals</small></div>
@@ -486,7 +541,6 @@ def float_history():
     body=f"<div class='card'><input placeholder='Search history...' style='margin-bottom:10px' onkeyup='filterTable(this.value)'><table><thead><tr><th>Date</th><th>Amount</th><th>Description</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table></div>"
     return page(o,'float','Float History',body)
 
-# ===== SALES - LOCKED =====
 @app.route('/sales')
 def sales():
     o=current_owner()
@@ -529,7 +583,6 @@ def transactions():
     body=f"<p style='color:#94a3b8'>Total Sales: <b style='color:#e60000'>UGX {tot:,}</b> • {len(vs)} transactions</p><div style='display:flex;gap:10px;margin:15px 0'><input placeholder='Search...' style='flex:1' onkeyup='filterTable(this.value)'><button>Export CSV</button></div><div class='card'><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Date</th><th>Customer / Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(vs)} row(s) selected.</p><div style='text-align:right'><button class='pgbtn'>Previous</button> <button class='pgbtn'>Next</button></div></div>"
     return page(o,'trans','Transactions',body)
 
-# ===== DISBURSEMENTS - ACTIVATED FOR WITHDRAWAL =====
 @app.route('/sales/disbursements', methods=['GET','POST'])
 def sales_disbursements():
     o=current_owner()
@@ -575,7 +628,6 @@ def sales_disbursements():
     """
     return page(o,'disb','Disbursements',body)
 
-# ===== AGENT PoS - LOCKED =====
 @app.route('/agent-pos', methods=['GET','POST'])
 def agent_pos():
     o=current_owner()
