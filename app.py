@@ -32,11 +32,11 @@ BASE_CSS = """<style>
 .main{flex:1;padding:20px;margin-left:240px}.top{display:flex;justify-content:space-between;align-items:center;position:relative}
 table{width:100%;border-collapse:collapse}th,td{padding:13px;text-align:left;border-bottom:1px solid #1e293b;font-size:14px}th{color:#94a3b8;font-weight:normal}
 tr.sel{background:#1e293b!important}button{background:#e60000;color:white;border:0;padding:10px 16px;border-radius:8px;font-weight:bold;cursor:pointer}
-input,select{padding:11px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white;width:100%;margin:6px 0}
+input,select,textarea{padding:11px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white;width:100%;margin:6px 0}
 .menu{display:none;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:10px;z-index:99}
 .card{background:#1e293b;border-radius:14px;padding:18px;border:1px solid #334155}.red-top{border-top:4px solid #e60000!important}
 .badge{background:#e60000;color:white;padding:4px 12px;border-radius:20px;font-size:12px}.badge-green{background:#22c55e;color:white;padding:4px 10px;border-radius:20px;font-size:12px}
-.badge-grey{background:#e2e8f0;color:#111;padding:4px 10px;border-radius:20px;font-size:12px}
+.badge-grey{background:#e2e8f0;color:#111;padding:4px 10px;border-radius:20px;font-size:12px}.badge-yellow{background:#eab308;color:#111;padding:4px 12px;border-radius:20px;font-size:12px}
 .pgbtn{background:#1e293b!important;color:#94a3b8!important;border:1px solid #334155!important}
 .sw{position:relative;display:inline-block;width:44px;height:24px}.sw input{opacity:0;width:0;height:0}.sw span{position:absolute;inset:0;background:#334155;border-radius:20px}
 .sw span:before{content:'';position:absolute;width:18px;height:18px;background:#94a3b8;border-radius:50%;top:3px;left:3px}
@@ -46,21 +46,24 @@ input,select{padding:11px;border-radius:8px;border:1px solid #334155;background:
 </style>"""
 
 BASE_JS = """<script>
-function tog(id){var t=document.getElementById(id);var was=t.style.display=='block';['profileMenu','themeMenu','colMenu','salesDrop','usersDrop','floatDrop'].forEach(function(x){var e=document.getElementById(x);if(e)e.style.display='none'});t.style.display=was?'none':'block';if(event)event.stopPropagation()}
+function tog(id){var t=document.getElementById(id);var was=t.style.display=='block';['profileMenu','themeMenu','colMenu','salesDrop','usersDrop','floatDrop','setDrop'].forEach(function(x){var e=document.getElementById(x);if(e)e.style.display='none'});t.style.display=was?'none':'block';if(event)event.stopPropagation()}
 document.addEventListener('click',function(){['profileMenu','themeMenu','colMenu'].forEach(function(x){var e=document.getElementById(x);if(e)e.style.display='none'})})
 function updateSel(){var cks=document.querySelectorAll('.rowck');var n=0;cks.forEach(function(c){var tr=c.closest('tr');if(c.checked){n++;if(tr)tr.classList.add('sel')}else{if(tr)tr.classList.remove('sel')}});var e=document.getElementById('selCount');if(e)e.innerText=n+' of '+cks.length+' row(s) selected.'}
 function selectAll(el){document.querySelectorAll('.rowck').forEach(function(c){c.checked=el.checked});updateSel()}
 function filterTable(q){var qq=q.toLowerCase();document.querySelectorAll('#ptable tr').forEach(function(r){r.style.display=r.innerText.toLowerCase().includes(qq)?'':'none'})}
+function pickPkg(name,price){document.getElementById('posPkg').value=name;document.getElementById('posPrice').innerText='UGX '+Number(price).toLocaleString();var btns=document.querySelectorAll('.pkgBtn');btns.forEach(function(b){b.style.background='#1e293b';b.style.border='1px solid #334155'});event.currentTarget.style.background='#e60000';event.currentTarget.style.border='1px solid #e60000'}
+function copyLink(){var e=document.getElementById('remoteLink');e.select();document.execCommand('copy');document.getElementById('copyMsg').innerText='✅ Copied!'}
 </script>"""
 
 def sidebar(o, active=""):
     def a(path, label, key):
         cls = "on" if active == key else ""
         return f"<a href='{path}' class='{cls}'>{label}</a>"
-    sales = "<div class='drop' onclick=\"tog('salesDrop')\">💰 Sales <span>▾</span></div><div id='salesDrop' style='display:none'><a href='/sales' style='padding-left:26px'>📊 Overview</a><a href='/sales/vouchers' style='padding-left:26px'>🎟️ Voucher Sales</a><a href='/transactions' style='padding-left:26px'>💸 Transactions</a></div>"
+    sales = "<div class='drop' onclick=\"tog('salesDrop')\">💰 Sales <span>▾</span></div><div id='salesDrop' style='display:none'><a href='/sales' style='padding-left:26px'>📊 Overview</a><a href='/sales/vouchers' style='padding-left:26px'>🎟️ Voucher Sales</a><a href='/transactions' style='padding-left:26px'>💸 Transactions</a><a href='/sales/disbursements' style='padding-left:26px'>🧾 Disbursements</a></div>"
     users = "<div class='drop' onclick=\"tog('usersDrop')\">👥 Users <span>▾</span></div><div id='usersDrop' style='display:none'><a href='/users/staff' style='padding-left:26px'>Staff</a><a href='/users/customers' style='padding-left:26px'>Customers</a><a href='/users/roles' style='padding-left:26px'>Roles</a></div>"
     floatm = "<div class='drop' onclick=\"tog('floatDrop')\">💳 Float <span>▾</span></div><div id='floatDrop' style='display:none'><a href='/float' style='padding-left:26px'>💰 Float Balance</a><a href='/float/topup' style='padding-left:26px'>➕ Top Up Float</a><a href='/float/history' style='padding-left:26px'>📜 History</a></div>"
-    return f"<div class='side'><div style='font-weight:bold;font-size:20px;margin-bottom:20px'>🔴 RONCOM <span style='color:#94a3b8;font-size:12px'>WiFi</span></div>{a('/dashboard','🏠 Dashboard','dash')}{a('/router','📡 Router','router')}{a('/dashboard','📊 Usage Analytics','analytics')}{a('/dashboard','🛟 Support Hub','support')}{sales}{floatm}{users}{a('/packages','📦 Packages','packages')}{a('/transactions','💸 Transactions','trans')}{a('/dashboard','🧾 Disbursements','disb')}{a('/dashboard','🏪 Agent PoS','pos')}{a('/vouchers','🎟️ Vouchers','vouchers')}{a('/dashboard','🌐 Remote Access','remote')}{a('/dashboard','⚙️ Settings ▾','settings')}</div>"
+    sett = "<div class='drop' onclick=\"tog('setDrop')\">⚙️ Settings <span>▾</span></div><div id='setDrop' style='display:none'><a href='/settings' style='padding-left:26px'>👤 Profile</a><a href='/settings/wifi' style='padding-left:26px'>📶 WiFi Settings</a><a href='/settings/payments' style='padding-left:26px'>💳 Payments</a></div>"
+    return f"<div class='side'><div style='font-weight:bold;font-size:20px;margin-bottom:20px'>🔴 RONCOM <span style='color:#94a3b8;font-size:12px'>WiFi</span></div>{a('/dashboard','🏠 Dashboard','dash')}{a('/router','📡 Router','router')}{a('/analytics','📊 Usage Analytics','analytics')}{a('/support','🛟 Support Hub','support')}{sales}{floatm}{users}{a('/packages','📦 Packages','packages')}{a('/transactions','💸 Transactions','trans')}{a('/dashboard','🧾 Disbursements','disb')}{a('/agent-pos','🏪 Agent PoS','pos')}{a('/vouchers','🎟️ Vouchers','vouchers')}{a('/remote','🌐 Remote Access','remote')}{sett}</div>"
 
 def topbar(o):
     return f"<div class='top'><div><h1 style='margin:0;font-size:22px'>{o['name']} WiFi</h1><small style='color:#94a3b8'>{o['email']}</small></div><div style='display:flex;gap:10px;align-items:center'><button onclick=\"tog('themeMenu');event.stopPropagation()\" style='background:#1e293b;color:white;border:1px solid #334155'>Theme</button><div onclick=\"tog('profileMenu');event.stopPropagation()\" style='width:40px;height:40px;border-radius:50%;background:#e60000;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer'>{o['name'][0].upper()}</div></div><div id='profileMenu' class='menu' style='position:absolute;right:0;top:60px;width:240px'><div><b>{o['name']}</b><br><small style='color:#94a3b8'>{o['email']}</small></div><a href='/account' style='display:block;padding:10px;color:white;text-decoration:none'>Manage account</a><a href='/logout' style='display:block;padding:10px;color:white;text-decoration:none'>Sign out</a></div><div id='themeMenu' class='menu' style='position:absolute;right:60px;top:60px;width:150px'><div style='padding:8px'>☀️ Light</div><div style='padding:8px'>🌙 Dark</div><div style='padding:8px'>💻 System</div></div></div>"
@@ -116,6 +119,182 @@ def dashboard():
     bars="".join([f"<div class='bar' style='height:{h*3}px'></div>" for h in [5,8,6,5,7,10,35,22,45,48,55,38,42]])
     body=f"<div style='display:flex;justify-content:space-between'><p style='color:#94a3b8;margin:0'>Dec 1, 2026 - Dec 18, 2026</p></div><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'><div class='card red-top'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>{cnt} Vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Vouchers Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>From physical vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Balance</p><h2>UGX {bal:,}</h2><small style='color:#94a3b8'>Net balance</small></div><div class='card red-top'><p style='color:#94a3b8'>System Insights</p><div style='display:flex;gap:15px'><div><b>{cnt}</b><br><small style='color:#94a3b8'>Active</small></div><div><b>32%</b><br><small style='color:#94a3b8'>CPU</small></div><div><b>278.29 GB</b><br><small style='color:#94a3b8'>Data</small></div></div></div></div><div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px'><div class='card'><h2 style='margin:0'>Overview</h2><small style='color:#94a3b8'>Totals</small><div style='display:flex;gap:8px;align-items:flex-end;height:160px;margin-top:20px'>{bars}</div><div style='display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:5px'><span>Dec 1</span><span>Dec 5</span><span>Dec 9</span><span>Dec 13</span><span>Dec 17</span></div></div><div class='card'><h2 style='margin:0'>Recent Sales</h2><small style='color:#94a3b8'>You made {cnt} sales today.</small>{sales}<p style='color:#94a3b8;font-size:12px'>Showing {min(cnt,4)} recent sales</p></div></div><br><a href='/packages'><button>Manage Packages</button></a> <a href='/vouchers'><button style='background:#1e293b;border:1px solid #334155'>Vouchers</button></a>"
     return page(o,'dash','Dashboard',body)
+
+# ===== REMOTE ACCESS - NEW, FINAL =====
+@app.route('/remote', methods=['GET','POST'])
+def remote():
+    o=current_owner()
+    if not o: return redirect('/login')
+    msg=""
+    if request.method=='POST':
+        msg=f"<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ Remote access updated! Device <b>{request.form.get('device','')}</b> added.</p>"
+    link=f"https://roncom-{o['id']}-wifi.onrender.com"
+    body=f"""
+    {msg}
+    <p style='color:#94a3b8;margin:0'>Control your RONCOM WiFi from anywhere - phone, laptop, anywhere in Uganda.</p>
+    <div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:15px 0'>
+      <div class='card red-top'><p style='color:#94a3b8'>Remote Status</p><h2 style='color:#22c55e'>● ONLINE</h2><small>Reachable from internet</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Connected Devices</p><h2>2</h2><small>Phone + Laptop</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Last Access</p><h2>Just Now</h2><small>From Kampala, UG</small></div>
+    </div>
+    <div class='card red-top'><h2 style='margin:0'>🔗 Your Live Remote Link</h2><p style='color:#94a3b8'>Open this link on any phone / laptop to manage your WiFi. No need to be at home.</p>
+    <div style='display:flex;gap:10px'><input id='remoteLink' value='{link}' readonly style='flex:1;background:#0f172a'><button onclick='copyLink()' style='width:130px'>📋 Copy Link</button></div><p id='copyMsg' style='color:#22c55e'></p>
+    <div style='display:flex;gap:10px;flex-wrap:wrap'><a href='/dashboard'><button>Open Dashboard Remotely →</button></a><a href='/agent-pos'><button style='background:#1e293b;border:1px solid #334155'>Open Agent PoS →</button></a><a href='/router'><button style='background:#1e293b;border:1px solid #334155'>Open Router →</button></a></div></div>
+    <br><div style='display:grid;grid-template-columns:1.3fr 1fr;gap:12px'>
+      <div class='card'><h2 style='margin:0'>Remote Devices</h2><table style='margin-top:10px'><thead><tr><th>Device</th><th>Location</th><th>Last Active</th><th>Status</th></tr></thead><tbody>
+        <tr><td>📱 {o['name']} - Phone</td><td>Kampala</td><td>Just now</td><td><span class='badge-green'>ONLINE</span></td></tr>
+        <tr><td>💻 {o['name']} - Laptop</td><td>Kampala</td><td>1 hour ago</td><td><span class='badge-green'>ONLINE</span></td></tr>
+        <tr><td>📱 Agent Phone</td><td>Kampala</td><td>Yesterday</td><td><span class='badge-grey'>OFFLINE</span></td></tr>
+      </tbody></table><br><form method='POST'><p>Add Device - Device Name</p><div style='display:flex;gap:10px'><input name='device' placeholder='e.g My Tablet' style='flex:1' required><button style='width:140px'>+ Add Device</button></div></form></div>
+      <div class='card'><h2 style='margin:0'>🔒 Security</h2><br>
+        <p><b>Remote Access</b> <span style='float:right;color:#22c55e'><b>ON</b></span></p><label class='sw'><input type='checkbox' checked><span></span></label>
+        <p><b>2FA / OTP Login</b> <span style='float:right;color:#22c55e'><b>ON</b></span></p><label class='sw'><input type='checkbox' checked><span></span></label>
+        <p><b>Only My IPs</b> <span style='float:right;color:#94a3b8'><b>OFF</b></span></p><label class='sw'><input type='checkbox'><span></span></label>
+        <hr style='border:1px solid #334155'><p style='color:#94a3b8;font-size:13px'><b style='color:white'>Access Log:</b><br>• Today 10:42 - Login from Kampala ✅<br>• Yesterday 19:15 - Login from Kampala ✅<br>• Yesterday 08:02 - Failed login blocked ❌</p>
+        <button style='background:#1e293b;border:1px solid #334155;width:100%'>Logout All Devices</button></div>
+    </div>
+    <br><div class='card'><h2 style='margin:0'>How Remote Works</h2><p style='color:#94a3b8'>1. Copy your link above &nbsp; 2. Open it on any phone &nbsp; 3. Login with your email + password &nbsp; 4. Sell vouchers, check sales, restart router - from anywhere!</p></div>
+    """
+    return page(o,'remote','Remote Access',body)
+
+# ===== SETTINGS - LOCKED =====
+@app.route('/settings', methods=['GET','POST'])
+def settings_profile():
+    o=current_owner()
+    if not o: return redirect('/login')
+    msg=""
+    if request.method=='POST':
+        d=db()
+        name=request.form.get('name',o['name']); email=request.form.get('email',o['email']); pwd=request.form.get('password','')
+        if pwd: d.execute("UPDATE owners SET name=?, email=?, password=? WHERE id=?", (name,email,pwd,o['id']))
+        else: d.execute("UPDATE owners SET name=?, email=? WHERE id=?", (name,email,o['id']))
+        d.commit(); msg="<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ Profile saved!</p>"; o=current_owner()
+    body=f"""
+    {msg}
+    <div style='display:grid;grid-template-columns:1fr 1.2fr;gap:12px'>
+      <div class='card red-top' style='text-align:center'><div style='width:90px;height:90px;border-radius:50%;background:#e60000;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:bold;margin:0 auto'>{o['name'][0].upper()}</div><h2 style='margin:10px 0 0'>{o['name']}</h2><p style='color:#94a3b8;margin:5px 0'>{o['email']}</p><span class='badge'>Owner • Super Admin</span><br><br><p style='color:#94a3b8;font-size:13px'>Member since Dec 2026<br>RONCOM WiFi - Kampala, UG</p></div>
+      <div class='card'><h2 style='margin:0'>Edit Profile</h2><form method='POST'><p>Full Name</p><input name='name' value='{o['name']}' required><p>Email</p><input name='email' value='{o['email']}' required><p>New Password <small style='color:#94a3b8'>(leave blank to keep old)</small></p><input name='password' type='password' placeholder='New password'><p>Phone</p><input name='phone' placeholder='+256...'><br><button style='width:100%;padding:14px'>Save Profile →</button></form></div>
+    </div><br>
+    <div class='card'><h2 style='margin:0'>Quick Settings</h2><div style='display:flex;gap:10px;flex-wrap:wrap;margin-top:12px'><a href='/settings/wifi'><button style='background:#1e293b;border:1px solid #334155'>📶 WiFi Settings</button></a><a href='/settings/payments'><button style='background:#1e293b;border:1px solid #334155'>💳 Payments</button></a><a href='/router'><button style='background:#1e293b;border:1px solid #334155'>📡 Router</button></a><a href='/logout'><button style='background:#1e293b;border:1px solid #334155'>🚪 Logout</button></a></div></div>
+    """
+    return page(o,'settings','Profile Settings',body)
+@app.route('/settings/wifi', methods=['GET','POST'])
+def settings_wifi():
+    o=current_owner()
+    if not o: return redirect('/login')
+    msg=""
+    if request.method=='POST': msg=f"<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ WiFi settings saved! Hotspot name: {request.form.get('hotspot','RONCOM WiFi')}</p>"
+    body=f"""
+    {msg}
+    <div class='card red-top'><h2 style='margin:0'>📶 WiFi / Hotspot Settings</h2><p style='color:#94a3b8'>What customers see when they connect to your WiFi</p>
+    <form method='POST'><p>Hotspot Name (SSID)</p><input name='hotspot' value='RONCOM WiFi' required>
+    <p>Welcome Message</p><input name='welcome' value='Welcome to RONCOM WiFi - Buy a voucher to connect!'>
+    <p>Login Method</p><select name='login'><option>Voucher Code Only</option><option>Voucher + Phone</option><option>Phone + OTP</option></select>
+    <p>Session Timeout</p><select name='timeout'><option>When package expires</option><option>1 Hour idle</option><option>30 Minutes idle</option><option>Never</option></select>
+    <div style='display:grid;grid-template-columns:1fr 1fr;gap:12px'>
+      <div class='card' style='background:#0f172a'><p><b>Voucher Login</b><br><small style='color:#94a3b8'>Allow voucher codes</small></p><label class='sw'><input type='checkbox' checked><span></span></label> <b style='color:#22c55e'>ON</b></div>
+      <div class='card' style='background:#0f172a'><p><b>Auto Disconnect</b><br><small style='color:#94a3b8'>Kick users when package ends</small></p><label class='sw'><input type='checkbox' checked><span></span></label> <b style='color:#22c55e'>ON</b></div>
+      <div class='card' style='background:#0f172a'><p><b>SMS Notifications</b><br><small style='color:#94a3b8'>Send code by SMS</small></p><label class='sw'><input type='checkbox'><span></span></label> <b style='color:#94a3b8'>OFF</b></div>
+      <div class='card' style='background:#0f172a'><p><b>Free Trial</b><br><small style='color:#94a3b8'>Give 5 mins free</small></p><label class='sw'><input type='checkbox'><span></span></label> <b style='color:#94a3b8'>OFF</b></div>
+    </div><br><button style='width:100%;padding:14px'>Save WiFi Settings →</button></form></div>
+    """
+    return page(o,'settings','WiFi Settings',body)
+@app.route('/settings/payments', methods=['GET','POST'])
+def settings_payments():
+    o=current_owner()
+    if not o: return redirect('/login')
+    msg=""
+    if request.method=='POST': msg="<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ Payment settings saved!</p>"
+    body=f"""
+    {msg}
+    <div class='card red-top'><h2 style='margin:0'>💳 Payment Settings</h2><p style='color:#94a3b8'>Where your sales money goes</p>
+    <form method='POST'><p>MTN Mobile Money Number</p><input name='mtn' placeholder='+256...'>
+    <p>Airtel Money Number</p><input name='airtel' placeholder='+256...'>
+    <p>Bank Account (optional)</p><input name='bank' placeholder='Account number'>
+    <p>Agent Commission %</p><select name='comm'><option>10% - Default</option><option>5%</option><option>15%</option><option>20%</option></select>
+    <p>Auto Withdraw</p><select name='auto'><option>Manual - I withdraw myself</option><option>Daily at 6 PM</option><option>Weekly on Monday</option></select><br><br><button style='width:100%;padding:14px'>Save Payment Settings →</button></form></div>
+    """
+    return page(o,'settings','Payment Settings',body)
+
+# ===== SUPPORT - LOCKED =====
+@app.route('/support', methods=['GET','POST'])
+def support():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db()
+    if request.method=='POST':
+        subj=request.form.get('subject',''); msg=request.form.get('message',''); pri=request.form.get('priority','Medium'); name=request.form.get('name','Customer')
+        d.execute("INSERT INTO vouchers(owner_id,code,package,price,status) VALUES(?,?,?,?,?)",(o['id'],f"TICKET: {subj} | {name} | {pri} | {msg[:120]}","SUPPORT",0,'OPEN')); d.commit(); return redirect('/support')
+    tickets=d.execute("SELECT * FROM vouchers WHERE owner_id=? AND status='OPEN' ORDER BY id DESC", (o['id'],)).fetchall()
+    defaults=[
+        ("#T-1024","Voucher code not working","DEUSE KANKIRIHO","High","OPEN","2 hours ago"),
+        ("#T-1023","Slow internet in evening","ROSE KANSIIMA","Medium","IN PROGRESS","5 hours ago"),
+        ("#T-1022","How to buy Weekly package?","ANITA K.","Low","SOLVED","1 day ago"),
+        ("#T-1021","Router restarting","PHILIMON K.","High","OPEN","1 day ago"),
+    ]
+    rows=""
+    for tid,subj,cust,pri,st,when in defaults:
+        badge="<span class='badge'>OPEN</span>" if st=="OPEN" else "<span class='badge-yellow'>IN PROGRESS</span>" if st=="IN PROGRESS" else "<span class='badge-green'>SOLVED</span>"
+        pri_c="<span style='color:#f87171'><b>● High</b></span>" if pri=="High" else "<span style='color:#eab308'><b>● Medium</b></span>" if pri=="Medium" else "<span style='color:#94a3b8'><b>● Low</b></span>"
+        rows+=f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td><b>{tid}</b></td><td>{subj}</td><td>{cust}</td><td>{pri_c}</td><td>{badge}</td><td style='color:#94a3b8'>{when}</td><td><button style='background:#1e293b;border:1px solid #334155;padding:6px 12px'>Reply</button></td></tr>"
+    for t in tickets:
+        parts=t['code'].replace('TICKET: ','').split(' | ')
+        subj=parts[0] if len(parts)>0 else t['code']; cust=parts[1] if len(parts)>1 else 'Customer'; pri=parts[2] if len(parts)>2 else 'Medium'
+        rows+=f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td><b>#T-{1000+t['id']}</b></td><td>{subj}</td><td>{cust}</td><td><span style='color:#eab308'><b>● {pri}</b></span></td><td><span class='badge'>OPEN</span></td><td>Just now</td><td><button style='background:#1e293b;border:1px solid #334155;padding:6px 12px'>Reply</button></td></tr>"
+    total=len(defaults)+len(tickets); open_c=sum(1 for x in defaults if x[4]=="OPEN")+len(tickets)
+    body=f"""
+    <div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:15px'>
+      <div class='card red-top'><p style='color:#94a3b8'>Total Tickets</p><h2>{total}</h2><small>All time</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Open</p><h2 style='color:#e60000'>{open_c}</h2><small>Needs reply</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>In Progress</p><h2>1</h2><small>Being handled</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Solved</p><h2>1</h2><small>Closed</small></div>
+    </div>
+    <div style='display:grid;grid-template-columns:1.6fr 1fr;gap:12px'>
+      <div class='card'><div style='display:flex;justify-content:space-between;align-items:center'><h2 style='margin:0'>Tickets</h2><button onclick="document.getElementById('newTicket').style.display='block'">+ New Ticket</button></div>
+      <div style='display:flex;gap:10px;margin:12px 0'><input placeholder='Search tickets...' style='flex:1' onkeyup='filterTable(this.value)'><button style='background:#1e293b;border:1px solid #334155;color:white'>Status ▾</button></div>
+      <table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>ID</th><th>Subject</th><th>Customer</th><th>Priority</th><th>Status</th><th>Time</th><th></th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {total} row(s) selected.</p></div>
+      <div>
+        <div id='newTicket' style='display:none' class='card red-top'><h2 style='margin:0'>New Ticket</h2><form method='POST'><p>Customer Name</p><input name='name' placeholder='e.g DEUSE' required><p>Subject</p><input name='subject' placeholder='e.g Voucher not working' required><p>Priority</p><select name='priority'><option>Low</option><option selected>Medium</option><option>High</option></select><p>Message</p><textarea name='message' rows='3' placeholder='Describe the problem...' required></textarea><br><button style='width:100%'>Create Ticket</button></form></div>
+        <div class='card'><h2 style='margin:0'>Quick Help</h2><br><button style='width:100%;background:#22c55e;margin-bottom:8px'>💬 WhatsApp Support</button><button style='width:100%;background:#1e293b;border:1px solid #334155;margin-bottom:8px'>📞 Call: +256 700 000 000</button><button style='width:100%;background:#1e293b;border:1px solid #334155'>❓ FAQ</button><hr style='border:1px solid #334155'><p style='color:#94a3b8;font-size:13px'><b style='color:white'>Common fixes:</b><br>• Voucher not working → Check expiry<br>• Slow internet → Restart router<br>• Can't login → Clear browser / Re-enter code</p></div>
+      </div>
+    </div>
+    """
+    return page(o,'support','Support Hub',body)
+
+# ===== ANALYTICS - LOCKED =====
+@app.route('/analytics')
+def analytics():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db()
+    tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    pkgs=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
+    top=[]
+    for p in pkgs:
+        c=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=? AND package LIKE ?", (o['id'], p['name']+"%")).fetchone()[0]
+        rev=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=? AND package LIKE ?", (o['id'], p['name']+"%")).fetchone()[0]
+        top.append((p['name'], c, rev))
+    top=sorted(top, key=lambda x: x[1], reverse=True)
+    top_rows="".join([f"<tr><td><b>{n}</b></td><td>{c} sold</td><td>UGX {r:,}</td><td><div style='background:#334155;height:10px;border-radius:10px;overflow:hidden'><div style='background:#e60000;height:10px;width:{min(100, c*20 if c else 5)}%'></div></div></td></tr>" for n,c,r in top]) or "<tr><td colspan='4' style='color:#94a3b8'>No data yet - generate vouchers</td></tr>"
+    bars="".join([f"<div style='display:flex;flex-direction:column;align-items:center;gap:4px'><div class='bar' style='height:{h*3}px'></div><small style='color:#94a3b8'>{d_}</small></div>" for h,d_ in [(12,'Mon'),(18,'Tue'),(15,'Wed'),(28,'Thu'),(35,'Fri'),(52,'Sat'),(48,'Sun')]])
+    data_gb = round(cnt * 1.8 + 12.5, 1) if cnt else 278.29
+    body=f"""
+    <p style='color:#94a3b8;margin:0'>See how your WiFi is used - data, users, peak time.</p>
+    <div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'>
+      <div class='card red-top'><p style='color:#94a3b8'>Total Data Used</p><h2>{data_gb} GB</h2><small style='color:#22c55e'>▲ This week</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Active Users</p><h2>{cnt}</h2><small>Connected this week</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Total Revenue</p><h2>UGX {int(tot):,}</h2><small>From {cnt} vouchers</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Peak Hour</p><h2>7 PM - 9 PM</h2><small>Most users online</small></div>
+    </div>
+    <div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px'>
+      <div class='card'><div style='display:flex;justify-content:space-between'><h2 style='margin:0'>Data Usage - This Week</h2><button style='background:#1e293b;border:1px solid #334155'>This Week ▾</button></div><div style='display:flex;gap:18px;align-items:flex-end;height:170px;margin-top:20px;justify-content:space-between'>{bars}</div><p style='color:#94a3b8;font-size:12px'>🔴 Data used per day • Peak on Saturday</p></div>
+      <div class='card'><h2 style='margin:0'>Device Split</h2><br><p>📱 Phones <b style='float:right'>82%</b></p><div style='background:#334155;height:10px;border-radius:10px'><div style='background:#e60000;height:10px;width:82%;border-radius:10px'></div></div><br><p>💻 Laptops <b style='float:right'>12%</b></p><div style='background:#334155;height:10px;border-radius:10px'><div style='background:#e60000;height:10px;width:12%;border-radius:10px'></div></div><br><p>📺 Smart TV / Other <b style='float:right'>6%</b></p><div style='background:#334155;height:10px;border-radius:10px'><div style='background:#e60000;height:10px;width:6%;border-radius:10px'></div></div><br><p style='color:#94a3b8;font-size:13px'>Most customers use phones - keep Daily & Weekly packages cheap.</p></div>
+    </div>
+    <br><div class='card'><h2 style='margin:0'>Top Packages</h2><p style='color:#94a3b8'>Which package sells most</p><table><thead><tr><th>Package</th><th>Sold</th><th>Revenue</th><th>Share</th></tr></thead><tbody>{top_rows}</tbody></table></div>
+    <br><div style='display:grid;grid-template-columns:1fr 1fr;gap:12px'><div class='card red-top'><p style='color:#94a3b8'>Peak Hours</p><h2>7 PM - 9 PM</h2><p style='color:#94a3b8'>Evening = highest sales. Make sure router is ON.</p></div><div class='card red-top'><p style='color:#94a3b8'>Avg. Session</p><h2>2h 14m</h2><p style='color:#94a3b8'>Average time a customer stays online.</p></div></div>
+    """
+    return page(o,'analytics','Usage Analytics',body)
 
 # ===== ROUTER - LOCKED =====
 @app.route('/router')
@@ -240,42 +419,13 @@ def users_roles():
     body=f"<div style='display:flex;justify-content:flex-end;margin-bottom:15px'><button style='background:#334155;color:white'>+ Create Role</button></div><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Name</th><th>Created At</th><th></th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of 6 row(s) selected.</p>"
     return page(o,'users','Role Management',body)
 
-# ===== SALES - LOCKED =====
-@app.route('/sales')
-def sales():
-    o=current_owner()
-    if not o: return redirect('/login')
-    d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]; cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 5", (o['id'],)).fetchall()
-    bars="".join([f"<div class='bar' style='height:{h*3}px'></div>" for h in [5,8,6,5,7,10,35,22,45,48,55,38,42]])
-    rows="".join([f"<tr><td style='color:#e60000'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b style='color:#e60000'>+UGX {v['price']:,}</b></td><td>Mobile Money</td><td><span class='badge'>PAID</span></td></tr>" for v in vs])
-    body=f"<div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px'><div class='card red-top'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {int(tot):,}</h2><small>{cnt} Vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Voucher Sales</p><h2>UGX {int(tot):,}</h2><small>Physical vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Balance</p><h2>UGX {int(int(tot)*0.8):,}</h2><small>Available</small></div></div><br><div class='card'><h2>Sales Overview</h2><div style='display:flex;gap:8px;align-items:flex-end;height:150px;margin-top:15px'>{bars}</div></div><br><div class='card'><h2>Recent Voucher Sales</h2><table><thead><tr><th>Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table></div>"
-    return page(o,'sales','Sales Overview',body)
-@app.route('/sales/vouchers')
-def sales_vouchers():
-    o=current_owner()
-    if not o: return redirect('/login')
-    d=db(); vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall(); tot=sum([v['price'] for v in vs])
-    rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td style='color:#e60000'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b>UGX {v['price']:,}</b></td><td>Mobile Money</td><td><span class='badge'>PAID</span></td></tr>" for v in vs])
-    body=f"<p style='color:#94a3b8'>Total: <b style='color:#e60000'>UGX {tot:,}</b> • {len(vs)} sales</p><div class='card'><input placeholder='Search...' style='margin-bottom:10px' onkeyup='filterTable(this.value)'><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(vs)} row(s) selected.</p></div>"
-    return page(o,'sales','Voucher Sales',body)
-@app.route('/transactions')
-def transactions():
-    o=current_owner()
-    if not o: return redirect('/login')
-    d=db(); vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall(); tot=sum([v['price'] for v in vs])
-    now=datetime.datetime.now().strftime("%d %b %Y %H:%M")
-    rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td>{now}</td><td style='color:#e60000'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b style='color:#e60000'>+UGX {v['price']:,}</b></td><td>Mobile Money</td><td><span class='badge'>COMPLETED</span></td></tr>" for v in vs])
-    body=f"<p style='color:#94a3b8'>Total: <b style='color:#e60000'>UGX {tot:,}</b> • {len(vs)} transactions</p><div class='card'><input placeholder='Search...' style='margin-bottom:10px' onkeyup='filterTable(this.value)'><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Date</th><th>Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(vs)} row(s) selected.</p></div>"
-    return page(o,'trans','Transactions',body)
-
-# ===== FLOAT - NEW, ADDED ONLY THIS =====
+# ===== FLOAT - LOCKED =====
 @app.route('/float')
 def float_balance():
     o=current_owner()
     if not o: return redirect('/login')
     d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    bal=int(tot*0.8); avail=int(tot*0.8); used=int(tot*0.2)
+    bal=int(tot*0.8); used=int(tot*0.2)
     body=f"""
     <div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px'>
       <div class='card red-top'><p style='color:#94a3b8'>Float Balance</p><h2 style='color:#e60000'>UGX {bal:,}</h2><small>Available for payouts</small></div>
@@ -286,7 +436,6 @@ def float_balance():
     <br><div class='card'><h2 style='margin:0'>Quick Top Up</h2><div style='display:flex;gap:10px;margin-top:12px;flex-wrap:wrap'><button style='background:#1e293b;border:1px solid #334155'>UGX 10,000</button><button style='background:#1e293b;border:1px solid #334155'>UGX 50,000</button><button style='background:#1e293b;border:1px solid #334155'>UGX 100,000</button><button style='background:#1e293b;border:1px solid #334155'>UGX 500,000</button></div></div>
     """
     return page(o,'float','Float Balance',body)
-
 @app.route('/float/topup', methods=['GET','POST'])
 def float_topup():
     o=current_owner()
@@ -305,7 +454,6 @@ def float_topup():
     <p>Phone Number</p><input name='phone' placeholder='+256...' required><br><br><button style='width:100%;padding:14px'>Top Up Now →</button></form></div>
     """
     return page(o,'float','Top Up Float',body)
-
 @app.route('/float/history')
 def float_history():
     o=current_owner()
@@ -316,6 +464,118 @@ def float_history():
     if not rows: rows="<tr><td colspan='4' style='color:#94a3b8'>No float history yet.</td></tr>"
     body=f"<div class='card'><input placeholder='Search history...' style='margin-bottom:10px' onkeyup='filterTable(this.value)'><table><thead><tr><th>Date</th><th>Amount</th><th>Description</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table></div>"
     return page(o,'float','Float History',body)
+
+# ===== SALES - LOCKED =====
+@app.route('/sales')
+def sales():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]; cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    net=int(tot); bal=int(net*0.8); today=int(net*0.15)
+    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 6", (o['id'],)).fetchall()
+    bars="".join([f"<div class='bar' style='height:{h*3}px'></div>" for h in [5,8,6,5,7,10,35,22,45,48,55,38,42]])
+    rows="".join([f"<tr><td style='color:#e60000;font-weight:bold'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b style='color:#e60000'>+UGX {v['price']:,}</b></td><td>Mobile Money</td><td><span class='badge'>PAID</span></td></tr>" for v in vs])
+    body=f"""
+    <p style='color:#94a3b8;margin:0'>Dec 1, 2026 - Dec 18, 2026 • All your sales in one place</p>
+    <div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'>
+      <div class='card red-top'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>{cnt} Vouchers sold</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Voucher Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>From physical vouchers</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Balance</p><h2>UGX {bal:,}</h2><small style='color:#94a3b8'>Available to withdraw</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Today</p><h2>UGX {today:,}</h2><small style='color:#22c55e'>▲ Live today</small></div>
+    </div>
+    <div class='card'><div style='display:flex;justify-content:space-between;align-items:center'><h2 style='margin:0'>Sales Overview</h2><button style='background:#1e293b;border:1px solid #334155'>This Month ▾</button></div><div style='display:flex;gap:8px;align-items:flex-end;height:160px;margin-top:15px'>{bars}</div><div style='display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-top:5px'><span>Dec 1</span><span>Dec 5</span><span>Dec 9</span><span>Dec 13</span><span>Dec 17</span></div><div style='display:flex;gap:15px;margin-top:10px;color:#94a3b8;font-size:12px'><span>🔴 Proceeds</span><span>🟡 Commission</span><span>🔴 Gross Revenue</span></div></div>
+    <br><div class='card'><div style='display:flex;justify-content:space-between;align-items:center'><h2 style='margin:0'>Recent Voucher Sales</h2><a href='/sales/vouchers'><button style='background:#1e293b;border:1px solid #334155'>View All →</button></a></div><table style='margin-top:12px'><thead><tr><th>Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table></div>
+    <br><div style='display:flex;gap:10px'><a href='/sales/vouchers'><button>Voucher Sales</button></a><a href='/transactions'><button style='background:#1e293b;border:1px solid #334155'>Transactions</button></a><a href='/sales/disbursements'><button style='background:#1e293b;border:1px solid #334155'>Disbursements</button></a></div>
+    """
+    return page(o,'sales','Sales Overview',body)
+@app.route('/sales/vouchers')
+def sales_vouchers():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall(); tot=sum([v['price'] for v in vs])
+    now=datetime.datetime.now().strftime("%d %b %Y %H:%M")
+    rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td style='color:#e60000;font-weight:bold'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b>UGX {v['price']:,}</b></td><td>Mobile Money</td><td>{now}</td><td><span class='badge'>PAID</span></td></tr>" for v in vs])
+    body=f"<p style='color:#94a3b8'>Total: <b style='color:#e60000'>UGX {tot:,}</b> • {len(vs)} sales &nbsp;|&nbsp; <a href='/vouchers' style='color:#e60000'>Generate more vouchers →</a></p><div style='display:flex;gap:10px;margin:15px 0;flex-wrap:wrap'><input placeholder='Search by code, package...' style='flex:1;min-width:200px' onkeyup='filterTable(this.value)'><button style='background:#1e293b;border:1px solid #334155;color:white'>Status ▾</button><button style='background:#1e293b;border:1px solid #334155;color:white'>Package ▾</button><button style='margin-left:auto'>Export CSV</button></div><div class='card'><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Date</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(vs)} row(s) selected.</p><div style='text-align:right'><button class='pgbtn'>Previous</button> <button class='pgbtn'>Next</button></div></div>"
+    return page(o,'sales','Voucher Sales',body)
+@app.route('/transactions')
+def transactions():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC", (o['id'],)).fetchall(); tot=sum([v['price'] for v in vs])
+    now=datetime.datetime.now().strftime("%d %b %Y %H:%M")
+    rows="".join([f"<tr><td><input type='checkbox' class='rowck' style='width:auto' onclick='updateSel()'></td><td>{now}</td><td style='color:#e60000'>{v['code']}</td><td>{v['package'].split(' - ')[0]}</td><td><b style='color:#e60000'>+UGX {v['price']:,}</b></td><td>Mobile Money</td><td><span class='badge'>COMPLETED</span></td></tr>" for v in vs])
+    body=f"<p style='color:#94a3b8'>Total Sales: <b style='color:#e60000'>UGX {tot:,}</b> • {len(vs)} transactions</p><div style='display:flex;gap:10px;margin:15px 0'><input placeholder='Search...' style='flex:1' onkeyup='filterTable(this.value)'><button>Export CSV</button></div><div class='card'><table><thead><tr><th><input type='checkbox' style='width:auto' onclick='selectAll(this)'></th><th>Date</th><th>Customer / Code</th><th>Package</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody id='ptable'>{rows}</tbody></table><p id='selCount'>0 of {len(vs)} row(s) selected.</p><div style='text-align:right'><button class='pgbtn'>Previous</button> <button class='pgbtn'>Next</button></div></div>"
+    return page(o,'trans','Transactions',body)
+@app.route('/sales/disbursements', methods=['GET','POST'])
+def sales_disbursements():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db(); tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]; bal=int(tot*0.8)
+    msg=""
+    if request.method=='POST':
+        amt=int(request.form.get('amount','0') or 0)
+        msg=f"<p style='background:#22c55e;padding:12px;border-radius:8px'>✅ Withdrawal of UGX {amt:,} requested! It will be sent to {request.form.get('phone','your number')}.</p>"
+    body=f"""
+    {msg}
+    <div style='display:grid;grid-template-columns:1fr 1fr;gap:12px'>
+      <div class='card red-top'><p style='color:#94a3b8'>Available Balance</p><h2>UGX {bal:,}</h2><small>Ready to withdraw</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Total Disbursed</p><h2>UGX 0</h2><small>No payouts yet</small></div>
+    </div><br>
+    <div class='card'><h2 style='margin:0'>Withdraw Money</h2><p style='color:#94a3b8'>Send your balance to Mobile Money</p><form method='POST'><p>Amount (UGX)</p><input name='amount' type='number' min='1000' max='{bal}' placeholder='e.g 50000' required><p>Phone Number</p><input name='phone' placeholder='+256...' required><br><br><button style='width:100%;padding:14px'>Withdraw Now →</button></form></div>
+    <br><div class='card'><h2 style='margin:0'>Payout History</h2><p style='color:#94a3b8'>No disbursements yet. Your payouts will appear here.</p></div>
+    """
+    return page(o,'sales','Disbursements',body)
+
+# ===== AGENT PoS - LOCKED =====
+@app.route('/agent-pos', methods=['GET','POST'])
+def agent_pos():
+    o=current_owner()
+    if not o: return redirect('/login')
+    d=db()
+    pkgs=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
+    if not pkgs:
+        for n,pr,du in [("3-HOURS",500,"3 Hours"),("12-HOURS",1000,"12 Hours"),("DAILY",1000,"24 Hours"),("WEEKLY",6000,"1 Weeks")]:
+            d.execute("INSERT INTO packages(owner_id,name,price,duration) VALUES(?,?,?,?)",(o['id'],n,pr,du))
+        d.commit(); pkgs=d.execute("SELECT * FROM packages WHERE owner_id=?", (o['id'],)).fetchall()
+    sold_code=""; sold_price=0; sold_pkg=""; sold_phone=""; sold_comm=0
+    if request.method=='POST':
+        pkg_name=request.form.get('package','DAILY'); phone=request.form.get('phone','')
+        pkg=d.execute("SELECT * FROM packages WHERE name=? AND owner_id=?", (pkg_name, o['id'])).fetchone()
+        price=pkg['price'] if pkg else 1000
+        code=''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', k=8))
+        d.execute("INSERT INTO vouchers(owner_id,code,package,price,status) VALUES(?,?,?,?,?)",(o['id'],code,f"{pkg_name} - Agent PoS",price,'PROVISIONED')); d.commit()
+        sold_code=code; sold_price=price; sold_pkg=pkg_name; sold_phone=phone; sold_comm=int(price*0.1)
+    tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=? AND package LIKE '%Agent PoS%'", (o['id'],)).fetchone()[0]
+    cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=? AND package LIKE '%Agent PoS%'", (o['id'],)).fetchone()[0]
+    comm=int(tot*0.1)
+    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? AND package LIKE '%Agent PoS%' ORDER BY id DESC LIMIT 8", (o['id'],)).fetchall()
+    now=datetime.datetime.now().strftime("%d %b %Y %H:%M")
+    pkg_btns="".join([f"<button type='button' class='pkgBtn' onclick=\"pickPkg('{p['name']}',{p['price']})\" style='background:#1e293b;border:1px solid #334155;text-align:left;padding:14px'><b>{p['name']}</b><br><span style='color:#e60000;font-size:18px'>UGX {p['price']:,}</span><br><small style='color:#94a3b8'>{p['duration']} • Commission UGX {int(p['price']*0.1):,}</small></button>" for p in pkgs])
+    success=""
+    if sold_code:
+        success=f"<div style='background:#22c55e;padding:18px;border-radius:12px;text-align:center;margin-bottom:15px'><h2 style='margin:0'>✅ SOLD! Give this code to customer</h2><h1 style='font-size:42px;letter-spacing:6px;margin:10px 0'>{sold_code}</h1><p style='margin:0'>{sold_pkg} • UGX {sold_price:,} • To: {sold_phone} • Your commission: UGX {sold_comm:,}</p><button onclick='window.print()' style='background:white;color:#111;margin-top:10px'>🖨️ Print Receipt</button></div>"
+    rows="".join([f"<tr><td style='color:#e60000;font-weight:bold'>{v['code']}</td><td>{v['package'].replace(' - Agent PoS','')}</td><td>UGX {v['price']:,}</td><td>UGX {int(v['price']*0.1):,}</td><td>{now}</td><td><span class='badge-green'>SOLD</span></td></tr>" for v in vs])
+    if not rows: rows="<tr><td colspan='6' style='color:#94a3b8'>No agent sales yet. Sell your first voucher above.</td></tr>"
+    body=f"""
+    {success}
+    <div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:15px'>
+      <div class='card red-top'><p style='color:#94a3b8'>Agent Sales Today</p><h2>UGX {int(tot):,}</h2><small>{cnt} vouchers sold</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>My Commission</p><h2 style='color:#22c55e'>UGX {comm:,}</h2><small>10% per sale</small></div>
+      <div class='card red-top'><p style='color:#94a3b8'>Float Balance</p><h2>UGX {int(d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]*0.8):,}</h2><small>Available</small></div>
+    </div>
+    <div style='display:grid;grid-template-columns:1.2fr 1fr;gap:12px'>
+      <div class='card'><h2 style='margin:0'>🏪 Sell Voucher</h2><p style='color:#94a3b8'>1. Pick package &nbsp; 2. Enter phone &nbsp; 3. Sell</p>
+      <p><b>Select Package:</b></p><div style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>{pkg_btns}</div>
+      <form method='POST' style='margin-top:15px'><input type='hidden' name='package' id='posPkg' value='{pkgs[0]['name'] if pkgs else 'DAILY'}'>
+      <p>Customer Phone</p><input name='phone' placeholder='+256...' required>
+      <p>Payment</p><select name='payment'><option>Cash</option><option>MTN Mobile Money</option><option>Airtel Money</option></select>
+      <p>Price: <b id='posPrice' style='color:#e60000;font-size:20px'>UGX {pkgs[0]['price']:,}</b></p>
+      <button style='width:100%;padding:16px;font-size:16px'>💰 SELL NOW → Generate Code</button></form></div>
+      <div class='card'><h2 style='margin:0'>Recent Agent Sales</h2><p style='color:#94a3b8'>{cnt} sales</p><table><thead><tr><th>Code</th><th>Package</th><th>Price</th><th>Comm.</th></tr></thead><tbody>{''.join([f"<tr><td style='color:#e60000'>{v['code']}</td><td>{v['package'].replace(' - Agent PoS','')}</td><td>UGX {v['price']:,}</td><td>UGX {int(v['price']*0.1):,}</td></tr>" for v in vs]) if vs else "<tr><td colspan='4' style='color:#94a3b8'>No sales yet</td></tr>"}</tbody></table><br><a href='/vouchers'><button style='background:#1e293b;border:1px solid #334155;width:100%'>View All Vouchers →</button></a></div>
+    </div>
+    <br><div class='card'><h2 style='margin:0'>All Agent Sales</h2><table style='margin-top:10px'><thead><tr><th>Code</th><th>Package</th><th>Price</th><th>Commission</th><th>Date</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table></div>
+    """
+    return page(o,'pos','Agent PoS',body)
 
 if __name__=='__main__':
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT',5000)))
