@@ -111,7 +111,7 @@ def register():
 @app.route('/login', methods=['GET','POST'])
 def login():
     if request.method=='POST':
-        d=db(); o=d.execute("SELECT * FROM owners WHERE email=? AND password=?",(request.form['email'],h(request.form['password']))).fetchone()
+        d=db(); o=d.execute("SELECT * FROM owners WHERE email=?",(request.form['email'],)).fetchone()
         if not o: return render("<p style='color:red'>Wrong email/password</p><a href='/login'>Try again</a>")
         code = str(random.randint(100000,999999))
         session['pending_owner_id']=o['id']; session['pending_email']=o['email']; session['otp_code']=code; session['otp_verified']=False
