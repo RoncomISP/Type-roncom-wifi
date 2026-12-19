@@ -124,21 +124,22 @@ def super_admin():
     return page({'name':'Roncom Super','email':o.get('email','')}, 'super', 'Super Admin', body)
 @app.route('/dashboard')
 def dashboard():
-    o=current_owner()
+    o = current_owner()
     if not o: return redirect('/login')
-    d=db()
-    tot=d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    disb=d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    cnt=d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    net=int(tot) if tot else 0; bal=int(net*0.8)-int(disb)
-    vs=d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 4", (o['id'],)).fetchall()
-    sales=""
+    d = db()
+    tot = d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    disb = d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    cnt = d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
+    net = int(tot) if tot else 0
+    bal = int(net*0.8) - int(disb)
+    vs = d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 5", (o['id'],)).fetchall()
+    sales = ""
     for v in vs:
-        sales+=f"<div style='display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #334155'><div style='width:36px;height:36px;border-radius:50%;background:#334155;display:flex;align-items:center;justify-content:center'>User</div><div style='flex:1'><b>{v['code']}</b><br><small style='color:#94a3b8'>Recently</small></div><b style='color:#e60000'>+UGX {v['price']:,}</b></div>"
-    if not sales: sales="<p style='color:#94a3b8'>No sales yet. Generate vouchers to see sales here.</p>"
-    bars="".join([f"<div class='bar' style='height:{h*3}px'></div>" for h in [5,8,6,5,7,10,35,22,45,48,55,38,42]])
-    body=f"<div class='card red-top' style='display:flex;justify-content:space-between;align-items:center'><div><h2 style='margin:0'>Router - ONLINE</h2><p style='color:#94a3b8;margin:5px 0'>192.168.88.1 | MikroTik | Hotspot ON | {cnt} users connected</p></div><a href='/router'><button>Open Router</button></a></div><br><div style='display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin:15px 0'><div class='card red-top'><p style='color:#94a3b8'>Net Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>{cnt} Vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Vouchers Sales</p><h2>UGX {net:,}</h2><small style='color:#94a3b8'>From physical vouchers</small></div><div class='card red-top'><p style='color:#94a3b8'>Balance</p><h2>UGX {bal:,}</h2><small style='color:#94a3b8'>Net balance</small></div><div class='card red-top'><p style='color:#94a3b8'>System Insights</p><div><b>{cnt}</b> Active</div></div></div><div style='display:grid;grid-template-columns:1.5fr 1fr;gap:12px'><div class='card'><h2 style='margin:0'>Overview</h2><div style='display:flex;gap:8px;align-items:flex-end;height:160px;margin-top:20px'>{bars}</div></div><div class='card'><h2 style='margin:0'>Recent Sales</h2>{sales}</div></div><br><a href='/packages'><button>Manage Packages</button></a> <a href='/vouchers'><button style='background:#1e293b;border:1px solid #334155'>Vouchers</button></a>"
-    return page(o,'dash','Dashboard',body)
+        sales += f"<div style='display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #334155'><b>{v['code']}</b><span>{v['plan']}</span><span>UGX {v['price']}</span><span>{v['status']}</span></div>"
+    if not sales: sales = "<p style='color:#94a3b8'>No sales yet. Generate vouchers.</p>"
+    bars = "".join([f"<div class='bar' style='height:{h}%'></div>" for h in [5,0,0,0,0,0,0]])
+    body = f"<div class='card red-top' style='display:flex;justify-content:space-between'><div><h3>Total Sales</h3><h2>UGX {net}</h2><p>{cnt} vouchers</p></div><div><h3>Balance</h3><h2>UGX {bal}</h2><p>80% of sales</p></div></div><div class='card'><h3>Recent Sales</h3>{sales}</div><div class='card'><h3>Chart</h3><div style='display:flex;gap:5px;align-items:end;height:80px'>{bars}</div></div><p><a href='/vouchers' style='color:#ef4444'>Vouchers</a> | <a href='/super' style='color:#ef4444'>Super</a> | <a href='/logout' style='color:#ef4444'>Logout</a></p>"
+    return page(o, "Dash", "Dashboard", body)
 @app.route('/remote', methods=['GET','POST'])
 def remote():
     o=current_owner()
