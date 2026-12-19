@@ -450,9 +450,3 @@ def float_history():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))
     app.run(host='0.0.0.0', port=port)
---- END PART 2 ---
-
-
-
-
---- END PART 1 ---
