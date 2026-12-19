@@ -137,9 +137,7 @@ def dashboard():
     for v in vs:
         sales += f"<div style='display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #334155'><b>{v['code']}</b><span>{v['plan']}</span><span>UGX {v['price']}</span><span>{v['status']}</span></div>"
     if not sales: sales = "<p style='color:#94a3b8'>No sales yet. Generate vouchers.</p>"
-    bars = "".join([f"<div class='bar' style='height:{h}%'></div>" for h in [5,0,0,0,0,0,0]])
-    body = f"<div class='card red-top' style='display:flex;justify-content:space-between'><div><h3>Total Sales</h3><h2>UGX {net}</h2><p>{cnt} vouchers</p></div><div><h3>Balance</h3><h2>UGX {bal}</h2><p>80% of sales</p></div></div><div class='card'><h3>Recent Sales</h3>{sales}</div><div class='card'><h3>Chart</h3><div style='display:flex;gap:5px;align-items:end;height:80px'>{bars}</div></div><p><a href='/vouchers' style='color:#ef4444'>Vouchers</a> | <a href='/super' style='color:#ef4444'>Super</a> | <a href='/logout' style='color:#ef4444'>Logout</a></p>"
-    return page(o, "Dash", "Dashboard", body)
+    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:40px'><div style='max-width:600px;margin:auto'><h2>Dashboard - " + o['name'] + "</h2><p>" + o['email'] + "</p><div style='background:#1e293b;padding:20px;border-radius:10px'><h3>Total Sales</h3><h2>UGX " + str(net) + "</h2><p>" + str(cnt) + " vouchers</p><h3>Balance</h3><h2>UGX " + str(bal) + "</h2></div><br><div style='background:#1e293b;padding:20px;border-radius:10px'><h3>Recent Sales</h3>" + sales + "</div><br><p><a href='/vouchers' style='color:#ef4444'>Vouchers</a> | <a href='/super' style='color:#ef4444'>Super</a> | <a href='/logout' style='color:#ef4444'>Logout</a></p></div></body></html>"
 @app.route('/remote', methods=['GET','POST'])
 def remote():
     o=current_owner()
