@@ -37,20 +37,24 @@ def home():
 
 @app.route('/register', methods=['GET','POST'])
 def register():
+    # REGISTER = CREATE RESELLER ACCOUNT ONLY
+    # New person -> Reseller Dashboard (/dashboard)
+    # Never goes to Super Admin (/super)
     if request.method == 'POST':
-        nm = request.form.get('name', '')
-        em = request.form.get('email', '')
-        pw = request.form.get('password', '')
+        name = request.form.get('name','').strip()
+        email = request.form.get('email','').strip().lower()
+        password = request.form.get('password','')
         d = db()
-        old = d.execute("SELECT * FROM owners WHERE email=?", (em,)).fetchone()
-        if old:
-            return "Email already exists. <a href='/login'>Login</a>"
-        d.execute("INSERT INTO owners(name,email,password) VALUES(?,?,?)", (nm, em, pw))
+        exists = d.execute("SELECT id FROM owners WHERE email=?", (email,)).fetchone()
+        if exists:
+            return "<h2 style='font-family:sans-serif;padding:40px'>Email already exists. <a href='/login'>Login instead</a></h2>"
+        d.execute("INSERT INTO owners (name,email,password) VALUES (?,?,?)", (name, email, password))
         d.commit()
-        o = d.execute("SELECT * FROM owners WHERE email=?", (em,)).fetchone()
-        session['owner_id'] = o['id']
+        owner = d.execute("SELECT * FROM owners WHERE email=?", (email,)).fetchone()
+        session['owner_id'] = owner['id']
+        # NEW SELLER -> GO TO RESELLER DASHBOARD
         return redirect('/dashboard')
-    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:40px'><div style='max-width:480px;margin:auto;background:#1e293b;padding:20px;border-radius:10px'><h2>Register - Roncom</h2><form method='POST'><input name='name' placeholder='Business Name' required style='width:100%;padding:10px;margin:5px 0'><br><input name='email' placeholder='Email' required style='width:100%;padding:10px;margin:5px 0'><br><input name='password' type='password' placeholder='Password' required style='width:100%;padding:10px;margin:5px 0'><br><button style='width:100%;padding:10px;background:#ef4444;color:white;border:none;border-radius:5px'>Create Account</button></form><p><a href=\"/login\" style=\"color:#ef4444\">Login</a></p></div></body></html>"
+    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:20px'><div style='max-width:400px;margin:auto;background:#1e293b;padding:20px;border-radius:10px'><h2 style='color:#38bdf8'>CREATE RESELLER ACCOUNT</h2><p style='color:#94a3b8'>Sell WiFi vouchers and earn 80%</p><form method='POST'><input name='name' placeholder='Full Name' required style='width:100%;padding:12px;margin:8px 0;border-radius:5px;border:none'><input name='email' type='email' placeholder='Email' required style='width:100%;padding:12px;margin:8px 0;border-radius:5px;border:none'><input name='password' type='password' placeholder='Password' required style='width:100%;padding:12px;margin:8px 0;border-radius:5px;border:none'><button style='width:100%;background:#0284c7;color:white;padding:12px;border:none;border-radius:5px;font-size:16px'>Create Reseller Account</button></form><p>Already have account? <a href='/login' style='color:#38bdf8'>Login</a></p></div></body></html>"
 
 @app.route('/login', methods=['GET','POST'])
 def login():
@@ -69,6 +73,8 @@ def logout():
     session.clear()
     return redirect('/login')
 
+ADMIN_EMAIL = "Roncom256@gmail.com"
+
 @app.route('/dashboard')
 def dashboard():
     o = current_owner()
@@ -77,15 +83,29 @@ def dashboard():
     tot = d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
     disb = d.execute("SELECT COALESCE(SUM(amount),0) FROM disbursements WHERE owner_id=?", (o['id'],)).fetchone()[0]
     cnt = d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()[0]
-    net = int(tot) if tot else 0
-    bal = int(net*0.8) - int(disb)
+    bal = int(tot or 0)*80//100 - int(disb or 0)
     vs = d.execute("SELECT * FROM vouchers WHERE owner_id=? ORDER BY id DESC LIMIT 5", (o['id'],)).fetchall()
     sales = ""
     for v in vs:
         sales += f"<div style='display:flex;gap:10px;padding:10px;border-bottom:1px solid #334155'><b>{v['code']}</b><span>{v['plan']}</span><span>UGX {v['price']}</span><span>{v['status']}</span></div>"
     if not sales: sales = "<p style='color:#94a3b8'>No sales yet.</p>"
-    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:20px'><div style='max-width:700px;margin:auto'><h2 style='color:#ef4444'>RONCOM DASHBOARD</h2><p>" + o['name'] + " - " + o['email'] + "</p><div style='display:flex;gap:10px'><div style='flex:1;background:#1e293b;padding:15px;border-radius:10px'><h3>Total Sales</h3><h2>UGX " + str(net) + "</h2><p>" + str(cnt) + " vouchers</p></div><div style='flex:1;background:#1e293b;padding:15px;border-radius:10px'><h3>Balance</h3><h2>UGX " + str(bal) + "</h2><p>80% of sales</p></div></div><br><div style='background:#1e293b;padding:15px;border-radius:10px;display:flex;gap:10px;flex-wrap:wrap'><a href='/vouchers' style='background:#ef4444;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Vouchers</a><a href='/super' style='background:#334155;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Super</a><a href='/logout' style='background:#334155;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Logout</a></div><br><div style='background:#1e293b;padding:15px;border-radius:10px'><h3>Recent Sales - Monitor Everything</h3>" + sales + "</div></div></body></html>"
+    return f"<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:20px'><div style='max-width:700px;margin:auto'><h2 style='color:#38bdf8'>RONCOM - SELLER DASHBOARD</h2><p>{o['name']} - {o['email']}</p><div style='display:flex;gap:10px'><div style='flex:1;background:#1e293b;padding:15px;border-radius:10px'><h3>Total Sales</h3><h2>UGX {tot or 0}</h2><p>{cnt} vouchers</p></div><div style='flex:1;background:#1e293b;padding:15px;border-radius:10px'><h3>Your Balance</h3><h2>UGX {bal}</h2><p>You keep 80%</p></div></div><br><div style='background:#1e293b;padding:15px;border-radius:10px;display:flex;gap:10px;flex-wrap:wrap'><a href='/vouchers' style='background:#0284c7;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Vouchers</a><a href='/customers' style='background:#334155;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Customers</a><a href='/payout' style='background:#334155;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Payout</a><a href='/logout' style='background:#334155;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Logout</a></div><br><div style='background:#1e293b;padding:15px;border-radius:10px'><h3>Recent Sales</h3>{sales}</div></div></body></html>"
 
+@app.route('/super')
+def super_admin():
+    o = current_owner()
+    if not o: return redirect('/login')
+    if o['email'].lower() != ADMIN_EMAIL.lower():
+        return "<h2 style='font-family:sans-serif;padding:40px'>Access Denied - Super Admin Only<br><a href='/dashboard'>Back to My Dashboard</a></h2>"
+    d = db()
+    owners = d.execute("SELECT * FROM owners ORDER BY id").fetchall()
+    rows = ""
+    for x in owners:
+        tot = d.execute("SELECT COALESCE(SUM(price),0) FROM vouchers WHERE owner_id=?", (x['id'],)).fetchone()[0] or 0
+        cnt = d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (x['id'],)).fetchone()[0] or 0
+        tag = " - SUPER ADMIN" if x['email'].lower() == ADMIN_EMAIL.lower() else " - SELLER"
+        rows += f"<div style='display:flex;gap:10px;padding:12px;border-bottom:1px solid #334155'><b>{x['name']}</b><span>{x['email']}{tag}</span><span>{cnt} vouchers</span><span>UGX {tot}</span></div>"
+    return f"<html><body style='background:#09090b;color:white;font-family:sans-serif;padding:20px'><div style='max-width:800px;margin:auto'><h2 style='color:#ef4444'>RONCOM - SUPER ADMIN</h2><p>Logged in as {o['email']} - You control everything</p><div style='background:#1e293b;padding:15px;border-radius:10px'><h3>All Sellers</h3>{rows}</div><br><a href='/dashboard' style='background:#ef4444;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Back to My Dashboard</a> <a href='/logout' style='background:#334155;color:white;padding:10px 15px;border-radius:5px;text-decoration:none'>Logout</a></div></body></html>"
 @app.route('/vouchers', methods=['GET','POST'])
 def vouchers():
     o = current_owner()
