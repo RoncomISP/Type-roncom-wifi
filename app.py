@@ -73,18 +73,28 @@ def register():
         em = request.form.get('email', '')
         pw = request.form.get('password', '')
         d = db()
+        old = d.execute("SELECT * FROM owners WHERE email=?", (em,)).fetchone()
+        if old:
+            return "Email already exists. <a href='/login'>Login</a>"
         d.execute("INSERT INTO owners(name,email,password) VALUES(?,?,?)", (nm, em, pw))
         d.commit()
         o = d.execute("SELECT * FROM owners WHERE email=?", (em,)).fetchone()
         session['owner_id'] = o['id']
         return redirect('/dashboard')
-    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:40px'><div style='max-width:480px;margin:auto;background:#1e293b;padding:20px;border-radius:10px'><h2>Register</h2><form method='POST'><input name='name' placeholder='Business Name' required style='width:100%;padding:10px;margin:5px 0'><br><input name='email' placeholder='Email' required style='width:100%;padding:10px;margin:5px 0'><br><input name='password' type='password' placeholder='Password' required style='width:100%;padding:10px;margin:5px 0'><br><button style='width:100%;padding:10px;background:#ef4444;color:white;border:none;border-radius:5px'>Create Account</button></form><p><a href=\"/login\" style=\"color:#ef4444\">Login</a></p></div></body></html>"@app.route('/login', methods=['GET','POST'])
+    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:40px'><div style='max-width:480px;margin:auto;background:#1e293b;padding:20px;border-radius:10px'><h2>Register</h2><form method='POST'><input name='name' placeholder='Business Name' required style='width:100%;padding:10px;margin:5px 0'><br><input name='email' placeholder='Email' required style='width:100%;padding:10px;margin:5px 0'><br><input name='password' type='password' placeholder='Password' required style='width:100%;padding:10px;margin:5px 0'><br><button style='width:100%;padding:10px;background:#ef4444;color:white;border:none;border-radius:5px'>Create Account</button></form><p><a href=\"/login\" style=\"color:#ef4444\">Login</a></p></div></body></html>"
+
+@app.route('/login', methods=['GET','POST'])
 def login():
-    if request.method=='POST':
-        u=db().execute("SELECT * FROM owners WHERE email=? AND password=?", (request.form['email'],request.form['password'])).fetchone()
-        if u: session['owner_id']=u['id']; return redirect('/dashboard')
-        return "Wrong login <a href='/login'>Back</a>"
-    return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font-family:Arial;background:#0f172a;color:white;padding:20px}input{padding:12px;width:100%;margin:8px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white}button{background:#e60000;color:white;border:0;padding:12px;width:100%;border-radius:8px;font-weight:bold}</style></head><body><div style='max-width:400px;margin:60px auto'><h1>RONCOM WiFi</h1><h2>Login</h2><form method='POST'><input name='email' placeholder='Email' required><input name='password' type='password' placeholder='Password' required><button>Login</button></form><p><a href='/register' style='color:white'>Register</a></p></div></body></html>"
+    if request.method == 'POST':
+        em = request.form.get('email', '')
+        pw = request.form.get('password', '')
+        d = db()
+        o = d.execute("SELECT * FROM owners WHERE email=? AND password=?", (em, pw)).fetchone()
+        if o:
+            session['owner_id'] = o['id']
+            return redirect('/dashboard')
+        return "Wrong email or password. <a href='/login'>Try again</a>"
+    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:40px'><div style='max-width:480px;margin:auto;background:#1e293b;padding:20px;border-radius:10px'><h2>Login</h2><form method='POST'><input name='email' placeholder='Email' required style='width:100%;padding:10px;margin:5px 0'><br><input name='password' type='password' placeholder='Password' required style='width:100%;padding:10px;margin:5px 0'><br><button style='width:100%;padding:10px;background:#ef4444;color:white;border:none;border-radius:5px'>Login</button></form><p><a href=\"/register\" style=\"color:#ef4444\">Create Account</a></p></div></body></html>"
 @app.route('/logout')
 def logout(): session.clear(); return redirect('/login')
 @app.route('/account')
