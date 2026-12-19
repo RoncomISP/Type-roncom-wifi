@@ -88,26 +88,34 @@ def account():
     o=current_owner()
     if not o: return redirect('/login')
     return page(o,'',"Account",f"<div class='card'><p><b>Name:</b> {o['name']}</p><p><b>Email:</b> {o['email']}</p><a href='/dashboard'><button>Back</button></a></div>")
-@app.route('/super')
-def super_admin():
-    o = current_owner()
-    if not o or o.get('id') != 1:
-        return redirect('/login')
-    d = db()
-    owners = d.execute("SELECT * FROM owners ORDER BY id DESC").fetchall()
-    rows = ""
-    for x in owners:
+@app.route('/register', methods=['GET','POST'])
+def register():
+    if request.method == 'POST':
+        name = request.form.get('name','')
+        email = request.form.get('email','')
+        pw = request.form.get('password','')
+        if not name or not email or not pw:
+            return "<h3>Fill all fields</h3><a href='/register'>Back</a>"
         try:
-            v = d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (x['id'],)).fetchone()[0]
-        except:
-            v = 0
-        try:
-            c = d.execute("SELECT COUNT(*) FROM clients WHERE owner_id=?", (x['id'],)).fetchone()[0]
-        except:
-            c = 0
-        rows += f"<tr><td>{x['id']}</td><td>{x['name']}</td><td>{x['email']}</td><td>{v}</td><td>{c}</td><td><a href='/login' style='color:#ef4444'>View</a></td></tr>"
-    body = f"<div class='card'><h2>Super Dashboard - All WiFi Owners</h2><p style='color:#94a3b8'>Total Businesses: {len(owners)}</p><table style='width:100%;border-collapse:collapse'><tr><th>ID</th><th>Business</th><th>Email</th><th>Vouchers</th><th>Clients</th><th>Action</th></tr>{rows}</table></div>"
-    return page({'name':'Roncom Super','email':o.get('email','')}, 'super', 'Super Admin', body)
+            d = db()
+            ex = d.execute("SELECT id FROM owners WHERE email=?", (email,)).fetchone()
+            if ex:
+                return "<h3>Email already exists</h3><a href='/login'>Login</a>"
+            cols = [r[1] for r in d.execute("PRAGMA table_info(owners)").fetchall()]
+            vals = {}
+            if 'name' in cols: vals['name'] = name
+            if 'email' in cols: vals['email'] = email
+            if 'password' in cols: vals['password'] = pw
+            if 'phone' in cols: vals['phone'] = ''
+            if 'plan' in cols: vals['plan'] = 'free'
+            q = "INSERT INTO owners(" + ",".join(vals.keys()) + ") VALUES(" + ",".join(["?"]*len(vals)) + ")"
+            d.execute(q, list(vals.values()))
+            d.commit()
+            return redirect('/login')
+        except Exception as e:
+            return f"<h3>Register Error:</h3><p>{e}</p><a href='/register'>Back</a>"
+    body = "<div class='card' style='max-width:480px;margin:40px auto'><h2>Register Your Business</h2><form method='POST'><p>Business Name</p><input name='name' placeholder='e.g. Kampala Hotel' required><br><br><p>Email</p><input name='email' type='email' required><br><br><p>Password</p><input name='password' type='password' required><br><br><button style='width:100%'>Create Account</button></form><br><p>Already have account? <a href='/login'>Login</a></p></div>"
+    return page({'name':'Roncom','email':''}, 'register', 'Register', body)
 @app.route('/register', methods=['GET','POST'])
 def register():
     if request.method == 'POST':
