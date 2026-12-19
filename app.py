@@ -78,8 +78,7 @@ def register():
         o = d.execute("SELECT * FROM owners WHERE email=?", (em,)).fetchone()
         session['owner_id'] = o['id']
         return redirect('/dashboard')
-    return page({'name':'Roncom','email':''}, "Register", "Register", "<div class='card'><h2>Register</h2><form method='POST'><input name='name' placeholder='Business Name' required><br><br><input name='email' placeholder='Email' required><br><br><input name='password' type='password' placeholder='Password' required><br><br><button style='width:100%'>Create Account</button></form></div>")
-@app.route('/login', methods=['GET','POST'])
+    return "<html><body style='background:#0f172a;color:white;font-family:sans-serif;padding:40px'><div style='max-width:480px;margin:auto;background:#1e293b;padding:20px;border-radius:10px'><h2>Register</h2><form method='POST'><input name='name' placeholder='Business Name' required style='width:100%;padding:10px;margin:5px 0'><br><input name='email' placeholder='Email' required style='width:100%;padding:10px;margin:5px 0'><br><input name='password' type='password' placeholder='Password' required style='width:100%;padding:10px;margin:5px 0'><br><button style='width:100%;padding:10px;background:#ef4444;color:white;border:none;border-radius:5px'>Create Account</button></form><p><a href=\"/login\" style=\"color:#ef4444\">Login</a></p></div></body></html>"@app.route('/login', methods=['GET','POST'])
 def login():
     if request.method=='POST':
         u=db().execute("SELECT * FROM owners WHERE email=? AND password=?", (request.form['email'],request.form['password'])).fetchone()
