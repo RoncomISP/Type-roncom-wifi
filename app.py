@@ -91,7 +91,7 @@ def account():
 @app.route('/super')
 def super_admin():
     o = current_owner()
-    if not o or o.get('email') not in ['admin@roncom.com','roncom@gmail.com']:
+    if not o or o.get('id') != 1:
         return redirect('/login')
     d = db()
     owners = d.execute("SELECT * FROM owners ORDER BY id DESC").fetchall()
