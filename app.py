@@ -88,7 +88,26 @@ def account():
     o=current_owner()
     if not o: return redirect('/login')
     return page(o,'',"Account",f"<div class='card'><p><b>Name:</b> {o['name']}</p><p><b>Email:</b> {o['email']}</p><a href='/dashboard'><button>Back</button></a></div>")
-
+@app.route('/super')
+def super_admin():
+    o = current_owner()
+    if not o or o.get('id') != 1:
+        return redirect('/login')
+    d = db()
+    owners = d.execute("SELECT * FROM owners ORDER BY id DESC").fetchall()
+    rows = ""
+    for x in owners:
+        try:
+            v = d.execute("SELECT COUNT(*) FROM vouchers WHERE owner_id=?", (x['id'],)).fetchone()[0]
+        except:
+            v = 0
+        try:
+            c = d.execute("SELECT COUNT(*) FROM clients WHERE owner_id=?", (x['id'],)).fetchone()[0]
+        except:
+            c = 0
+        rows += f"<tr><td>{x['id']}</td><td>{x['name']}</td><td>{x['email']}</td><td>{v}</td><td>{c}</td></tr>"
+    body = f"<div class='card'><h2>Super Dashboard - All WiFi Owners</h2><p>Total Businesses: {len(owners)}</p><table style='width:100%'><tr><th>ID</th><th>Business</th><th>Email</th><th>Vouchers</th><th>Clients</th></tr>{rows}</table></div>"
+    return page({'name':'Roncom Super','email':o.get('email','')}, 'super', 'Super Admin', body)
 @app.route('/dashboard')
 def dashboard():
     o=current_owner()
