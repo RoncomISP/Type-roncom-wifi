@@ -88,6 +88,23 @@ def account():
     o=current_owner()
     if not o: return redirect('/login')
     return page(o,'',"Account",f"<div class='card'><p><b>Name:</b> {o['name']}</p><p><b>Email:</b> {o['email']}</p><a href='/dashboard'><button>Back</button></a></div>")
+@app.route('/register', methods=['GET','POST'])
+def register():
+    if request.method == 'POST':
+        name = request.form.get('name','')
+        email = request.form.get('email','')
+        pw = request.form.get('password','')
+        if not name or not email or not pw:
+            return page({'name':'Roncom','email':''}, 'register', 'Register', "<div class='card'><h2>Register Business</h2><p style='color:red'>Fill all fields</p><a href='/register'><button>Back</button></a></div>")
+        d = db()
+        ex = d.execute("SELECT id FROM owners WHERE email=?", (email,)).fetchone()
+        if ex:
+            return page({'name':'Roncom','email':''}, 'register', 'Register', "<div class='card'><h2>Email already exists</h2><a href='/login'><button>Login</button></a></div>")
+        d.execute("INSERT INTO owners(name,email,password) VALUES(?,?,?)", (name, email, pw))
+        d.commit()
+        return redirect('/login')
+    body = "<div class='card' style='max-width:480px;margin:40px auto'><h2>Register Your Business</h2><p style='color:#94a3b8'>Rent the billing system for your business</p><form method='POST'><p>Business Name</p><input name='name' placeholder='e.g. Kampala Hotel' required><br><br><p>Email</p><input name='email' type='email' placeholder='you@business.com' required><br><br><p>Password</p><input name='password' type='password' placeholder='Create password' required><br><br><button style='width:100%'>Create Account</button></form><br><p>Already have account? <a href='/login' style='color:#ef4444'>Login</a></p></div>"
+    return page({'name':'Roncom','email':''}, 'register', 'Register', body)
 @app.route('/dashboard')
 def dashboard():
     o=current_owner()
