@@ -66,14 +66,19 @@ def topbar(o):
     return "<div class='top'><h1>"+o['name']+" WiFi</h1><small>"+o['email']+"</small></div>"
 def page(o, active, title, body):
     return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>"+title+"</title><style>body{margin:0;font-family:Arial;background:#f1f5f9}a{text-decoration:none;color:#cbd5e1}.wrap{display:flex;min-height:100vh}.sidebar{width:230px;background:#0f172a;color:white;padding:20px;height:100vh;position:sticky;top:0;overflow-y:auto;flex-shrink:0}.sidebar a{display:block;padding:10px 0;color:#cbd5e1}.main{flex:1;padding:20px;height:100vh;overflow-y:auto}.top{display:flex;justify-content:space-between;align-items:center;background:white;padding:16px;border-radius:12px;margin-bottom:16px}.card{background:white;padding:16px;border-radius:12px;margin-bottom:12px}.red-top{border-top:4px solid #ef4444}button{background:#ef4444;color:white;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}input,select{padding:10px;border:1px solid #ddd;border-radius:8px;width:100%}</style></head><body><div class='wrap'><div class='sidebar'>"+sidebar(o,active)+"</div><div class='main'>"+topbar(o)+body+"</div></div></body></html>"@app.route('/register', methods=['GET','POST'])
+@app.route('/register', methods=['GET','POST'])
 def register():
-    if request.method=='POST':
-        d=db()
-        try: d.execute("INSERT INTO owners(name,email,password) VALUES(?,?,?)",(request.form['name'],request.form['email'],request.form['password'])); d.commit()
-        except: return "Email already used <a href='/register'>Back</a>"
-        u=d.execute("SELECT * FROM owners WHERE email=?", (request.form['email'],)).fetchone()
-        session['owner_id']=u['id']; return redirect('/dashboard')
-    return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font-family:Arial;background:#0f172a;color:white;padding:20px}input{padding:12px;width:100%;margin:8px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:white}button{background:#e60000;color:white;border:0;padding:12px;width:100%;border-radius:8px;font-weight:bold}</style></head><body><div style='max-width:400px;margin:60px auto'><h1>RONCOM WiFi</h1><h2>Register</h2><form method='POST'><input name='name' placeholder='Full Name' required><input name='email' placeholder='Email' required><input name='password' type='password' placeholder='Password' required><button>Register</button></form><p><a href='/login' style='color:white'>Login</a></p></div></body></html>"
+    if request.method == 'POST':
+        nm = request.form.get('name', '')
+        em = request.form.get('email', '')
+        pw = request.form.get('password', '')
+        d = db()
+        d.execute("INSERT INTO owners(name,email,password) VALUES(?,?,?)", (nm, em, pw))
+        d.commit()
+        o = d.execute("SELECT * FROM owners WHERE email=?", (em,)).fetchone()
+        session['owner_id'] = o['id']
+        return redirect('/dashboard')
+    return page({'name':'Roncom','email':''}, "Register", "Register", "<div class='card'><h2>Register</h2><form method='POST'><input name='name' placeholder='Business Name' required><br><br><input name='email' placeholder='Email' required><br><br><input name='password' type='password' placeholder='Password' required><br><br><button style='width:100%'>Create Account</button></form></div>")
 @app.route('/login', methods=['GET','POST'])
 def login():
     if request.method=='POST':
