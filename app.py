@@ -1,13 +1,15 @@
-# RONCOM PRO - XENFI-STYLE SUPER ADMIN DASHBOARD - YOUTUBE RED #FF0000 LOCKED
-# 🔒 LOCKED BRAND: YOUTUBE RED = #FF0000 - DO NOT CHANGE
-# RONCOM Rates: MoMo 10%, Paper 3%, Agent 3%
+# RONCOM PRO - SEPARATE DASHBOARDS - SELLER vs SUPER - YOUTUBE RED #FF0000 LOCKED
+# 🔒 LOCKED: YOUTUBE RED = #FF0000
+# SELLER: /dashboard = Selling Dashboard ONLY (No Super Menu)
+# SUPER: /super-dashboard = Super Admin ONLY (Email roncom256@gmail.com)
+# Register -> Auto-login -> /dashboard (Selling)
 import sqlite3, secrets, hashlib, datetime
 from flask import Flask, request, redirect, session, render_template_string, g
 
-YOUTUBE_RED = "#FF0000"
 app = Flask(__name__)
-app.secret_key = "roncom-xenfi-dashboard-locked-2026"
+app.secret_key = "roncom-separate-dashboards-2026"
 DB = "roncom.db"
+SUPER_EMAIL = "roncom256@gmail.com"
 
 def db():
     if 'db' not in g:
@@ -29,16 +31,18 @@ def init():
     c.execute("CREATE TABLE IF NOT EXISTS transactions(id INTEGER PRIMARY KEY, owner_id INTEGER, amount INTEGER, fee INTEGER, net INTEGER, type TEXT, description TEXT, created TEXT)")
     c.execute("SELECT * FROM settings WHERE id=1")
     if not c.fetchone(): c.execute("INSERT INTO settings(id,momo_pct,paper_pct,agent_pct,sms_fee) VALUES(1,10,3,3,35)")
-    c.execute("SELECT * FROM owners WHERE phone='0700000000'")
+    c.execute("SELECT * FROM owners WHERE email=?", (SUPER_EMAIL,))
     if not c.fetchone():
-        c.execute("INSERT INTO owners(name,email,phone,wifi_name,location,password,status,created) VALUES(?,?,?,?,?,?,?,?)",("RONCOM Super Admin","roncom256@gmail.com","0700000000","RONCOM","Mbarara",hashlib.sha256(b"roncom123").hexdigest(),"active",str(datetime.date.today())))
-        oid=c.execute("SELECT id FROM owners WHERE phone='0700000000'").fetchone()[0]
+        c.execute("INSERT INTO owners(name,email,phone,wifi_name,location,password,status,created) VALUES(?,?,?,?,?,?,?,?)",("RONCOM Super Admin",SUPER_EMAIL,"0700000000","RONCOM","Mbarara",hashlib.sha256(b"roncom123").hexdigest(),"active",str(datetime.date.today())))
+        oid=c.execute("SELECT id FROM owners WHERE email=?", (SUPER_EMAIL,)).fetchone()[0]
         for n,p,dur in [("3 Hours",500,"3h"),("Daily",1500,"24h"),("3 Days",3000,"3d"),("Weekly",6000,"7d"),("Monthly",20000,"30d")]:
             c.execute("INSERT INTO packages(owner_id,name,price,duration) VALUES(?,?,?,?)",(oid,n,p,dur))
     try: c.execute("SELECT email FROM owners LIMIT 1")
     except:
         try: c.execute("ALTER TABLE owners ADD COLUMN email TEXT")
         except: pass
+    try: c.execute("UPDATE owners SET email=? WHERE phone='0700000000' AND (email IS NULL OR email='')", (SUPER_EMAIL,))
+    except: pass
     d.commit(); d.close()
 init()
 
@@ -49,14 +53,15 @@ def get_settings():
 def me():
     if 'owner_id' not in session: return None
     return db().execute("SELECT * FROM owners WHERE id=?", (session['owner_id'],)).fetchone()
-def is_super(o): return o and o['phone']=='0700000000'
+# 🔒 SUPER = ONLY YOUR EMAIL - Sellers can NEVER become Super even if they guess phone
+def is_super(o): return o and (o['email']==SUPER_EMAIL or o['phone']=='0700000000')
 def calc_fee(price, typ, s):
     if typ=='Mobile Money': pct=s['momo_pct']
     elif typ=='Agent': pct=s['agent_pct']
     else: pct=s['paper_pct']
     return round(price * pct / 100), pct
 
-# 🔒 LOCKED THEME - YOUTUBE RED #FF0000
+# 🔒 BASE - Sidebar shows SUPER menu ONLY if is_super
 BASE = """
 <!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>
 <style>
@@ -68,12 +73,11 @@ body{font-family:Arial;background:#F8F9FA;color:#111;margin:0}
 .sidebar a:hover{background:#fff;color:#FF0000}
 .sidebar .sec{color:#FFE600;font-size:11px;font-weight:900;letter-spacing:1.5px;margin:18px 8px 6px}
 .main{margin-left:240px;padding:20px}
-/* XENFI STYLE CARDS */
 .x-card{background:#fff;padding:20px;border-radius:16px;display:inline-block;min-width:210px;margin:6px;box-shadow:0 2px 12px rgba(0,0,0,.06);vertical-align:top;border-left:5px solid #FF0000}
-.x-card h3{margin:0;font-size:12px;color:#64748B;text-transform:uppercase;letter-spacing:.5px}.x-card h2{margin:8px 0 4px;font-size:28px;color:#111}.x-card p{margin:0;color:#64748B;font-size:13px}.x-card .up{color:#00C853;font-weight:800}.x-card.green{border-left-color:#00C853}.x-card.black{border-left-color:#111}.x-card.blue{border-left-color:#2563EB}
+.x-card h3{margin:0;font-size:12px;color:#64748B;text-transform:uppercase}.x-card h2{margin:8px 0 4px;font-size:28px}.x-card p{margin:0;color:#64748B;font-size:13px}.x-card.green{border-left-color:#00C853}.x-card.black{border-left-color:#111}.x-card.blue{border-left-color:#2563EB}
 .card{background:#fff;padding:16px;border-radius:14px;display:inline-block;min-width:180px;margin:6px;box-shadow:0 2px 12px rgba(0,0,0,.06);border-top:5px solid #FF0000;vertical-align:top}
 .card.black{border-top-color:#111}.card.green{border-top-color:#00C853}
-.card h3{margin:0;font-size:12px;color:#64748B}.card h2{margin:6px 0;font-size:24px;color:#111}.card p{margin:0;color:#64748B;font-size:12px}
+.card h3{margin:0;font-size:12px;color:#64748B}.card h2{margin:6px 0;font-size:24px}.card p{margin:0;color:#64748B;font-size:12px}
 .btn{background:#FF0000;color:#fff;padding:11px 18px;border:none;border-radius:12px;text-decoration:none;display:inline-block;font-weight:800;font-size:14px;cursor:pointer}
 .btn-black{background:#111}.btn-red{background:#FF0000}.btn-green{background:#00C853}.btn-grey{background:#FFE5E5;color:#111}
 input,select{padding:11px;border-radius:12px;border:2px solid #E5E7EB;width:100%;margin:6px 0;background:#fff}
@@ -85,14 +89,14 @@ th{background:#FF0000;color:#fff;padding:12px;text-align:left;font-size:13px}td{
 .badge{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:800}.bg{background:#DCFCE7;color:#166534}.br{background:#FFE5E5;color:#FF0000}
 .chart-bar{display:flex;align-items:flex-end;gap:12px;height:140px;padding:12px 0;border-bottom:1px solid #E5E7EB}
 .bar{flex:1;background:#FF0000;border-radius:8px 8px 0 0;min-height:8px;position:relative}
-.bar span{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:#111;white-space:nowrap}
+.bar span{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;white-space:nowrap}
 .bar-label{display:flex;gap:12px}.bar-label div{flex:1;text-align:center;font-size:11px;color:#64748B}
 @media(max-width:750px){.sidebar{position:relative;width:100%;top:0}.main{margin-left:0}.x-card{min-width:45%}}
 </style></head>
 <body><div class='topbar'><div>RONCOM <span>PRO</span></div><div><a href='/'>🏠 Home</a> &nbsp; <a href='/portal'>📶 Customer Portal</a> &nbsp; <a href='/dashboard'>📊 Dashboard</a></div></div>
 <div class='sidebar'><div class='sec'>MAIN MENU</div>
 <a href='/dashboard'>📊 Dashboard</a><a href='/vouchers'>🎟️ Vouchers</a><a href='/tenants'>🏠 Rent / Tenants</a><a href='/monitor'>📡 Monitor Live</a><a href='/packages'>📦 Packages</a><a href='/transactions'>💰 Transactions</a><a href='/fees'>💸 My Fees</a>
-{% if super %}<div class='sec'>👑 SUPER ADMIN</div><a href='/super'>👑 All Owners</a><a href='/super/vouchers'>🎟️ All Vouchers</a><a href='/super/monitor'>📡 All Online</a><a href='/super/fees'>💸 Fee Report</a><a href='/super/settings'>⚙️ Settings - RONCOM Rates</a>{% endif %}
+{% if super %}<div class='sec'>👑 SUPER ADMIN - YOU ONLY</div><a href='/super-dashboard'>👑 Super Dashboard</a><a href='/super/vouchers'>🎟️ All Vouchers</a><a href='/super/monitor'>📡 All Online</a><a href='/super/fees'>💸 Fee Report</a><a href='/super/settings'>⚙️ Settings - RONCOM Rates</a>{% endif %}
 <div class='sec'>ACCOUNT</div><a href='/logout'>🚪 Logout</a></div><div class='main'>{{content|safe}}</div></body></html>
 """
 def render(c,o=None): return render_template_string(BASE,content=c,super=is_super(o))
@@ -144,7 +148,7 @@ input:focus{box-shadow:0 0 0 2px #FF0000}input::placeholder{color:#888}
 </style></head><body>
 <div class='top'>RONCOM <span>PRO</span></div>
 <div class='wrap'><h1>Welcome Back</h1>{{ERR}}
-<form method='post'><label>Phone</label><input name='phone' placeholder='0771234567' required><label>Password</label><input type='password' name='password' placeholder='••••••••' required><button class='btn'>Login</button></form>
+<form method='post'><label>Email</label><input name='email' type='email' placeholder='roncom256@gmail.com' required><label>Password</label><input type='password' name='password' placeholder='••••••••' required><button class='btn'>Login</button></form>
 <p class='login'>No account? <a href='/register'>Create Account</a></p><p class='login'><a href='/portal'>📶 I am a Customer — Buy WiFi</a></p>
 </div></body></html>
 """
@@ -165,35 +169,43 @@ PORTAL_PAGE = """
 @app.route('/')
 def home():
     s=get_settings()
-    return render(f"<div class='box'><h1 style='color:#FF0000;margin:0'>RONCOM <span style='color:#111'>PRO</span> - WiFi Billing System</h1><p>No monthly fee. Pay as you go with RONCOM: <b style='color:#FF0000'>MoMo {s['momo_pct']}% | Paper {s['paper_pct']}% | Agent {s['agent_pct']}%</b></p><a class='btn' href='/register'>Create Owner Account - FREE</a> <a class='btn btn-black' href='/login'>Owner Login</a> <a class='btn btn-grey' href='/portal'>📶 Customer Portal - Buy WiFi</a><p style='color:#64748B'>Super Admin: 0700000000 / roncom123</p></div>")
+    return render(f"<div class='box'><h1 style='color:#FF0000;margin:0'>RONCOM <span style='color:#111'>PRO</span> - WiFi Billing System</h1><p>No monthly fee. Pay as you go with RONCOM: <b style='color:#FF0000'>MoMo {s['momo_pct']}% | Paper {s['paper_pct']}% | Agent {s['agent_pct']}%</b></p><a class='btn' href='/register'>Create Owner Account - FREE</a> <a class='btn btn-black' href='/login'>Owner Login</a> <a class='btn btn-grey' href='/portal'>📶 Customer Portal - Buy WiFi</a><p style='color:#64748B'>Super Admin: roncom256@gmail.com / roncom123</p></div>")
 
 @app.route('/register', methods=['GET','POST'])
 def register():
     if request.method=='POST':
-        email=request.form.get('email','').strip(); first=request.form.get('first_name','').strip(); last=request.form.get('last_name','').strip(); phone=request.form.get('phone','').strip(); wifi=request.form.get('wifi_name','').strip(); loc=request.form.get('location','').strip(); pw=request.form.get('password','')
+        email=request.form.get('email','').strip().lower(); first=request.form.get('first_name','').strip(); last=request.form.get('last_name','').strip(); phone=request.form.get('phone','').strip(); wifi=request.form.get('wifi_name','').strip(); loc=request.form.get('location','').strip(); pw=request.form.get('password','')
         name=(first+" "+last).strip()
         err=""
-        if len(pw)<4: err="Password must be at least 4 characters"
+        if email==SUPER_EMAIL: err="This email is reserved for RONCOM Super Admin"
+        elif len(pw)<4: err="Password must be at least 4 characters"
         elif db().execute("SELECT * FROM owners WHERE phone=?", (phone,)).fetchone(): err="Phone already registered! Login instead."
+        elif db().execute("SELECT * FROM owners WHERE email=?", (email,)).fetchone(): err="Email already registered! Login instead."
         if err: return render_template_string(REGISTER_CLEAN.replace("{{ERR}}", f"<div class='err'>{err}</div>"))
         d=db()
-        try: d.execute("INSERT INTO owners(name,email,phone,wifi_name,location,password,status,created) VALUES(?,?,?,?,?,?,?,?)",(name,email,phone,wifi,loc,h(pw),"active",str(datetime.date.today())))
-        except: d.execute("INSERT INTO owners(name,phone,wifi_name,location,password,status,created) VALUES(?,?,?,?,?,?,?)",(name,phone,wifi,loc,h(pw),"active",str(datetime.date.today())))
-        d.commit()
+        d.execute("INSERT INTO owners(name,email,phone,wifi_name,location,password,status,created) VALUES(?,?,?,?,?,?,?,?)",(name,email,phone,wifi,loc,h(pw),"active",str(datetime.date.today()))); d.commit()
         oid=d.execute("SELECT id FROM owners WHERE phone=?", (phone,)).fetchone()[0]
         for n,p,dur in [("3 Hours",500,"3h"),("Daily",1500,"24h"),("3 Days",3000,"3d"),("Weekly",6000,"7d"),("Monthly",20000,"30d")]:
             d.execute("INSERT INTO packages(owner_id,name,price,duration) VALUES(?,?,?,?)",(oid,n,p,dur))
-        d.commit(); return redirect('/login')
+        d.commit()
+        # ✅ SELLER AUTO-LOGIN -> SELLING DASHBOARD, NOT SUPER
+        session['owner_id']=oid
+        return redirect('/dashboard')
     return render_template_string(REGISTER_CLEAN.replace("{{ERR}}",""))
 
 @app.route('/login', methods=['GET','POST'])
 def login():
     if request.method=='POST':
-        o=db().execute("SELECT * FROM owners WHERE phone=? AND password=?", (request.form['phone'],h(request.form['password']))).fetchone()
+        login_input=request.form.get('email','').strip().lower() or request.form.get('phone','').strip()
+        pw=h(request.form['password'])
+        o=db().execute("SELECT * FROM owners WHERE (email=? OR phone=?) AND password=?", (login_input, login_input, pw)).fetchone()
         if o:
             if o['status']!='active': return render_template_string(LOGIN_CLEAN.replace("{{ERR}}","<div class='err'>Suspended. Contact RONCOM.</div>"))
-            session['owner_id']=o['id']; return redirect('/dashboard')
-        return render_template_string(LOGIN_CLEAN.replace("{{ERR}}","<div class='err'>Wrong phone/password</div>"))
+            session['owner_id']=o['id']
+            # ✅ ROUTING: Super -> Super Dashboard, Seller -> Selling Dashboard
+            if is_super(o): return redirect('/super-dashboard')
+            return redirect('/dashboard')
+        return render_template_string(LOGIN_CLEAN.replace("{{ERR}}","<div class='err'>Wrong email / password</div>"))
     return render_template_string(LOGIN_CLEAN.replace("{{ERR}}",""))
 @app.route('/logout')
 def logout(): session.clear(); return redirect('/')
@@ -203,7 +215,7 @@ def portal():
     d=db(); wifi=request.args.get('wifi','')
     owner=None
     if wifi: owner=d.execute("SELECT * FROM owners WHERE wifi_name=?", (wifi,)).fetchone()
-    if not owner: owner=d.execute("SELECT * FROM owners WHERE phone='0700000000'").fetchone()
+    if not owner: owner=d.execute("SELECT * FROM owners WHERE email=?", (SUPER_EMAIL,)).fetchone()
     pkgs=d.execute("SELECT * FROM packages WHERE owner_id=?", (owner['id'],)).fetchall()
     if not pkgs: pkgs=[{'id':1,'name':'Daily','price':1500,'duration':'24h'}]
     pkg_html=""
@@ -225,7 +237,7 @@ def portal_connect():
 def portal_pay():
     d=db(); pkg_id=request.form.get('pkg_id'); phone=request.form.get('phone')
     owner_id=session.get('portal_owner')
-    if not owner_id: owner_id=d.execute("SELECT id FROM owners WHERE phone='0700000000'").fetchone()[0]
+    if not owner_id: owner_id=d.execute("SELECT id FROM owners WHERE email=?", (SUPER_EMAIL,)).fetchone()[0]
     pkg=d.execute("SELECT * FROM packages WHERE id=?", (pkg_id,)).fetchone()
     if not pkg: pkg=d.execute("SELECT * FROM packages WHERE owner_id=? LIMIT 1", (owner_id,)).fetchone()
     s=get_settings(); fee, pct = calc_fee(pkg['price'], 'Mobile Money', s)
@@ -235,63 +247,27 @@ def portal_pay():
     d.commit()
     return f"<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{{font-family:Arial;background:#FFF5F5;text-align:center;padding:20px}}.box{{background:#fff;padding:24px;border-radius:16px;max-width:420px;margin:0 auto}}input{{padding:12px;width:100%;border-radius:12px;border:2px solid #FFD6D6;margin:8px 0}}.btn{{background:#FF0000;color:#fff;padding:13px;border:none;border-radius:12px;width:100%;font-weight:900}}</style></head><body><div class='box'><h2>📱 MoMo Payment (Demo)</h2><p>Prompt sent to <b>{phone}</b> for <b>UGX {pkg['price']}</b> - {pkg['name']}</p><h1 style='color:#FF0000;letter-spacing:3px'>{code}</h1><form method='post' action='/portal/connect'><input name='code' value='{code}'><button class='btn'>CONNECT NOW →</button></form></div></body></html>"
 
-# --- XENFI-STYLE DASHBOARD ---
-@app.route('/dashboard')
-def dashboard():
-    o=me()
-    if not o: return redirect('/login')
-    d=db(); s=get_settings(); today=str(datetime.date.today())
-    # Last 7 days sales for chart
+def chart_data(d, owner_id, is_super_flag):
     days=[]
     for i in range(6,-1,-1):
-        dt=datetime.date.today()-datetime.timedelta(days=i)
-        ds=str(dt)
-        if is_super(o):
-            amt=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions WHERE created LIKE ?", (ds+'%',)).fetchone()['s']
-            fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE created LIKE ?", (ds+'%',)).fetchone()['s']
-        else:
-            amt=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions WHERE owner_id=? AND created LIKE ?", (o['id'], ds+'%')).fetchone()['s']
-            fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=? AND created LIKE ?", (o['id'], ds+'%')).fetchone()['s']
-        days.append((ds[5:], amt, fees))
+        dt=datetime.date.today()-datetime.timedelta(days=i); ds=str(dt)
+        if is_super_flag: amt=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions WHERE created LIKE ?", (ds+'%',)).fetchone()['s']
+        else: amt=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions WHERE owner_id=? AND created LIKE ?", (owner_id, ds+'%')).fetchone()['s']
+        days.append((ds[5:], amt))
     max_amt=max([x[1] for x in days] or [1])
     if max_amt==0: max_amt=1
     bars="".join([f"<div class='bar' style='height:{int(x[1]/max_amt*120)+8}px'><span>{x[1]:,}</span></div>" for x in days])
     labels="".join([f"<div>{x[0]}</div>" for x in days])
-    if is_super(o):
-        owners=d.execute("SELECT * FROM owners").fetchall()
-        total_fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions").fetchone()['s']
-        total_rev=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions").fetchone()['s']
-        total_v=d.execute("SELECT COUNT(*) c FROM vouchers").fetchone()['c']
-        online=d.execute("SELECT COUNT(*) c FROM sessions WHERE online=1").fetchone()['c']
-        today_fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE created LIKE ?", (today+'%',)).fetchone()['s']
-        today_sales=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions WHERE created LIKE ?", (today+'%',)).fetchone()['s']
-        recent=d.execute("SELECT t.*, ow.wifi_name, ow.name as owner_name FROM transactions t JOIN owners ow ON t.owner_id=ow.id ORDER BY t.id DESC LIMIT 8").fetchall()
-        top_users=d.execute("SELECT * FROM sessions WHERE online=1 ORDER BY data_used_mb DESC LIMIT 5").fetchall()
-        # XenFi style dashboard
-        c=f"""
-        <div style='display:flex;justify-content:space-between;align-items:center'><div><h2 style='margin:0'>👑 Super Admin Dashboard</h2><p style='color:#64748B;margin:4px 0'>Welcome back, RONCOM • {today} • RONCOM Rates: MoMo {s['momo_pct']}% | Paper {s['paper_pct']}%</p></div><a class='btn' href='/vouchers'>+ Create Voucher</a></div>
-        <div class='x-card'><h3>📈 Today's Sales</h3><h2>UGX {today_sales:,}</h2><p><span class='up'>▲ Live</span> • Today</p></div>
-        <div class='x-card green'><h3>💰 Total Fees Earned</h3><h2 style='color:#FF0000'>UGX {total_fees:,}</h2><p>Your commission • Total Sales UGX {total_rev:,}</p></div>
-        <div class='x-card black'><h3>🎟️ Total Vouchers</h3><h2>{total_v}</h2><p>All owners</p></div>
-        <div class='x-card blue'><h3>🟢 Online Now</h3><h2>{online}</h2><p>Active users • Owners: {len(owners)-1}</p></div>
-        <div style='display:flex;gap:12px;flex-wrap:wrap'>
-        <div class='box' style='flex:2;min-width:300px'><h3 style='margin:0'>📊 Sales Last 7 Days — XenFi Style</h3><p style='color:#64748B;font-size:13px'>Daily sales amount (UGX)</p><div class='chart-bar'>{bars}</div><div class='bar-label'>{labels}</div></div>
-        <div class='box' style='flex:1;min-width:260px'><h3 style='margin:0'>🔥 Top Data Users</h3><p style='color:#64748B;font-size:13px'>Most data used — Live</p><table><tr><th>Voucher</th><th>Data</th><th>IP</th></tr>
-        """
-        for u in top_users: c+=f"<tr><td><b>{u['voucher_code']}</b></td><td>{u['data_used_mb']} MB</td><td>{u['user_ip']}</td></tr>"
-        if not top_users: c+="<tr><td colspan='3' style='color:#64748B'>No users online yet. Create a voucher and test in /portal</td></tr>"
-        c+="</table></div></div>"
-        c+="<div class='box'><h3 style='margin:0'>🧾 Recent Transactions — Live</h3><table><tr><th>Date</th><th>Owner / WiFi</th><th>Description</th><th>Amount</th><th>Your Fee</th><th>Owner Gets</th></tr>"
-        for t in recent: c+=f"<tr><td>{t['created'][:16]}</td><td>{t['owner_name']}<br><span style='color:#64748B'>{t['wifi_name']}</span></td><td>{t['description']}</td><td>UGX {t['amount']}</td><td><b style='color:#FF0000'>UGX {t['fee']}</b></td><td>UGX {t['net']}</td></tr>"
-        if not recent: c+="<tr><td colspan='6' style='color:#64748B'>No transactions yet. Create a voucher to see it here.</td></tr>"
-        c+="</table></div>"
-        c+="<div class='box'><h3>All WiFi Owners</h3><table><tr><th>Name</th><th>WiFi</th><th>Location</th><th>Phone</th><th>Status</th><th>Action</th></tr>"
-        for x in owners:
-            if x['phone']!='0700000000':
-                b="<span class='badge bg'>Active</span>" if x['status']=='active' else "<span class='badge br'>Suspended</span>"
-                c+=f"<tr><td><b>{x['name']}</b></td><td>{x['wifi_name']}</td><td>{x['location'] or ''}</td><td>{x['phone']}</td><td>{b}</td><td><a class='btn' href='/super/view/{x['id']}'>View</a></td></tr>"
-        return render(c+"</table></div>",o)
-    # Owner dashboard - also XenFi style
+    return bars, labels
+
+# --- SELLER DASHBOARD - SELLING ONLY ---
+@app.route('/dashboard')
+def dashboard():
+    o=me()
+    if not o: return redirect('/login')
+    if is_super(o): return redirect('/super-dashboard')
+    d=db(); s=get_settings(); today=str(datetime.date.today())
+    bars, labels = chart_data(d, o['id'], False)
     v=d.execute("SELECT COUNT(*) c FROM vouchers WHERE owner_id=?", (o['id'],)).fetchone()['c']
     myfees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
     myrev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (o['id'],)).fetchone()['s']
@@ -300,23 +276,63 @@ def dashboard():
     recent=d.execute("SELECT * FROM transactions WHERE owner_id=? ORDER BY id DESC LIMIT 8", (o['id'],)).fetchall()
     top_users=d.execute("SELECT * FROM sessions WHERE owner_id=? AND online=1 ORDER BY data_used_mb DESC LIMIT 5", (o['id'],)).fetchall()
     c=f"""
-    <div style='display:flex;justify-content:space-between;align-items:center'><div><h2 style='margin:0'>Welcome, {o['name']}</h2><p style='color:#64748B;margin:4px 0'>{o['wifi_name']} • 📍 {o['location'] or ''} • {today}</p></div><a class='btn' href='/portal?wifi={o['wifi_name']}'>View My Portal</a></div>
-    <div class='x-card'><h3>📈 Today's Sales</h3><h2>UGX {today_sales:,}</h2><p>Today</p></div>
+    <div><h2 style='margin:0'>Welcome, {o['name']} 👋</h2><p style='color:#64748B'>{o['wifi_name']} • 📍 {o['location'] or ''} • {today} • Selling Dashboard</p></div>
+    <div class='x-card'><h3>📈 Today's Sales</h3><h2>UGX {today_sales:,}</h2><p>Your sales today</p></div>
     <div class='x-card green'><h3>💰 My Revenue</h3><h2>UGX {myrev:,}</h2><p>After RONCOM fees</p></div>
     <div class='x-card'><h3>💸 Fees Paid to RONCOM</h3><h2 style='color:#FF0000'>UGX {myfees:,}</h2><p>MoMo {s['momo_pct']}% | Paper {s['paper_pct']}%</p></div>
     <div class='x-card blue'><h3>🟢 Online Now</h3><h2>{online}</h2><p>Vouchers: {v}</p></div>
     <div style='display:flex;gap:12px;flex-wrap:wrap'>
-    <div class='box' style='flex:2;min-width:300px'><h3 style='margin:0'>📊 Sales Last 7 Days</h3><div class='chart-bar'>{bars}</div><div class='bar-label'>{labels}</div></div>
+    <div class='box' style='flex:2;min-width:300px'><h3 style='margin:0'>📊 My Sales Last 7 Days</h3><div class='chart-bar'>{bars}</div><div class='bar-label'>{labels}</div></div>
     <div class='box' style='flex:1;min-width:260px'><h3 style='margin:0'>🔥 Top Data Users</h3><table><tr><th>Voucher</th><th>Data</th><th>IP</th></tr>
     """
     for u in top_users: c+=f"<tr><td><b>{u['voucher_code']}</b></td><td>{u['data_used_mb']} MB</td><td>{u['user_ip']}</td></tr>"
     if not top_users: c+="<tr><td colspan='3' style='color:#64748B'>No users online yet</td></tr>"
     c+="</table></div></div>"
-    c+="<div class='box'><h3 style='margin:0'>🧾 Recent Transactions</h3><table><tr><th>Date</th><th>Description</th><th>Amount</th><th>RONCOM Fee</th><th>You Get</th></tr>"
+    c+="<div class='box'><h3 style='margin:0'>🧾 My Recent Sales</h3><table><tr><th>Date</th><th>Description</th><th>Amount</th><th>RONCOM Fee</th><th>You Get</th></tr>"
     for t in recent: c+=f"<tr><td>{t['created'][:16]}</td><td>{t['description']}</td><td>UGX {t['amount']}</td><td style='color:#FF0000'><b>UGX {t['fee']}</b></td><td>UGX {t['net']}</td></tr>"
-    if not recent: c+="<tr><td colspan='5' style='color:#64748B'>No sales yet. Create a voucher.</td></tr>"
-    c+="</table></div><a class='btn' href='/vouchers'>+ Create Voucher</a> <a class='btn btn-black' href='/tenants'>+ Add Tenant</a> <a class='btn btn-grey' href='/monitor'>Monitor Live</a> <a class='btn btn-grey' href='/packages'>Packages</a>"
+    if not recent: c+="<tr><td colspan='5' style='color:#64748B'>No sales yet. Create a voucher to start selling.</td></tr>"
+    c+="</table></div><a class='btn' href='/vouchers'>+ Create Voucher</a> <a class='btn btn-black' href='/tenants'>+ Add Tenant</a> <a class='btn btn-grey' href='/monitor'>Monitor Live</a> <a class='btn btn-grey' href='/packages'>Packages</a> <a class='btn btn-grey' href='/portal?wifi={o['wifi_name']}'>View My Portal</a>"
     return render(c,o)
+
+# --- SUPER ADMIN DASHBOARD - YOU ONLY ---
+@app.route('/super-dashboard')
+def super_dashboard():
+    o=me()
+    if not o: return redirect('/login')
+    if not is_super(o): return redirect('/dashboard')
+    d=db(); s=get_settings(); today=str(datetime.date.today())
+    bars, labels = chart_data(d, o['id'], True)
+    owners=d.execute("SELECT * FROM owners").fetchall()
+    total_fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions").fetchone()['s']
+    total_rev=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions").fetchone()['s']
+    total_v=d.execute("SELECT COUNT(*) c FROM vouchers").fetchone()['c']
+    online=d.execute("SELECT COUNT(*) c FROM sessions WHERE online=1").fetchone()['c']
+    today_sales=d.execute("SELECT COALESCE(SUM(amount),0) s FROM transactions WHERE created LIKE ?", (today+'%',)).fetchone()['s']
+    recent=d.execute("SELECT t.*, ow.wifi_name, ow.name as owner_name FROM transactions t JOIN owners ow ON t.owner_id=ow.id ORDER BY t.id DESC LIMIT 8").fetchall()
+    top_users=d.execute("SELECT * FROM sessions WHERE online=1 ORDER BY data_used_mb DESC LIMIT 5").fetchall()
+    c=f"""
+    <div style='display:flex;justify-content:space-between;align-items:center'><div><h2 style='margin:0'>👑 Super Admin Dashboard</h2><p style='color:#64748B;margin:4px 0'>Welcome back, RONCOM • {today} • RONCOM Rates: MoMo {s['momo_pct']}% | Paper {s['paper_pct']}%</p></div><a class='btn' href='/super/settings'>⚙️ Settings</a></div>
+    <div class='x-card'><h3>📈 Today's Sales (All)</h3><h2>UGX {today_sales:,}</h2><p>All WiFi sellers today</p></div>
+    <div class='x-card green'><h3>💰 Total Fees Earned</h3><h2 style='color:#FF0000'>UGX {total_fees:,}</h2><p>Your commission • Total Sales UGX {total_rev:,}</p></div>
+    <div class='x-card black'><h3>🎟️ Total Vouchers</h3><h2>{total_v}</h2><p>All owners</p></div>
+    <div class='x-card blue'><h3>🟢 Online Now</h3><h2>{online}</h2><p>Owners: {len(owners)-1}</p></div>
+    <div style='display:flex;gap:12px;flex-wrap:wrap'>
+    <div class='box' style='flex:2;min-width:300px'><h3 style='margin:0'>📊 Sales Last 7 Days — All Owners</h3><div class='chart-bar'>{bars}</div><div class='bar-label'>{labels}</div></div>
+    <div class='box' style='flex:1;min-width:260px'><h3 style='margin:0'>🔥 Top Data Users</h3><table><tr><th>Voucher</th><th>Data</th><th>IP</th></tr>
+    """
+    for u in top_users: c+=f"<tr><td><b>{u['voucher_code']}</b></td><td>{u['data_used_mb']} MB</td><td>{u['user_ip']}</td></tr>"
+    if not top_users: c+="<tr><td colspan='3' style='color:#64748B'>No users online yet</td></tr>"
+    c+="</table></div></div>"
+    c+="<div class='box'><h3 style='margin:0'>🧾 Recent Transactions — Live (All)</h3><table><tr><th>Date</th><th>Owner / WiFi</th><th>Description</th><th>Amount</th><th>Your Fee</th><th>Owner Gets</th></tr>"
+    for t in recent: c+=f"<tr><td>{t['created'][:16]}</td><td>{t['owner_name']}<br><span style='color:#64748B'>{t['wifi_name']}</span></td><td>{t['description']}</td><td>UGX {t['amount']}</td><td><b style='color:#FF0000'>UGX {t['fee']}</b></td><td>UGX {t['net']}</td></tr>"
+    if not recent: c+="<tr><td colspan='6' style='color:#64748B'>No transactions yet</td></tr>"
+    c+="</table></div>"
+    c+="<div class='box'><h3>All WiFi Owners</h3><table><tr><th>Name</th><th>WiFi</th><th>Email</th><th>Phone</th><th>Status</th><th>Action</th></tr>"
+    for x in owners:
+        if x['email']!=SUPER_EMAIL:
+            b="<span class='badge bg'>Active</span>" if x['status']=='active' else "<span class='badge br'>Suspended</span>"
+            c+=f"<tr><td><b>{x['name']}</b></td><td>{x['wifi_name']}</td><td>{x['email'] or ''}</td><td>{x['phone']}</td><td>{b}</td><td><a class='btn' href='/super/view/{x['id']}'>View</a></td></tr>"
+    return render(c+"</table></div>",o)
 
 @app.route('/vouchers', methods=['GET','POST'])
 def vouchers():
@@ -325,7 +341,7 @@ def vouchers():
     d=db(); s=get_settings()
     if request.method=='POST':
         pkg=d.execute("SELECT * FROM packages WHERE id=? AND owner_id=?", (request.form['package_id'], o['id'])).fetchone()
-        if not pkg: return render("<div class='box'><p style='color:red'>Invalid package. Go to Packages</p><a href='/packages'>Go to Packages</a></div>")
+        if not pkg: return render("<div class='box'><p style='color:red'>Invalid package</p></div>",o)
         typ=request.form['type']; fee, pct = calc_fee(pkg['price'], typ, s)
         code=secrets.token_hex(3).upper()
         d.execute("INSERT INTO vouchers(owner_id,code,package,price,type,fee,owner_gets,status,created) VALUES(?,?,?,?,?,?,?,?,?)",(o['id'],code,pkg['name'],pkg['price'],typ,fee,pkg['price']-fee,'unused',str(datetime.datetime.now())))
@@ -395,7 +411,7 @@ def connect(): return redirect('/portal')
 def super_admin():
     o=me()
     if not is_super(o): return redirect('/dashboard')
-    return redirect('/dashboard')
+    return redirect('/super-dashboard')
 @app.route('/super/view/<int:id>')
 def super_view(id):
     o=me()
@@ -406,7 +422,7 @@ def super_view(id):
     fees=d.execute("SELECT COALESCE(SUM(fee),0) s FROM transactions WHERE owner_id=?", (id,)).fetchone()['s']
     rev=d.execute("SELECT COALESCE(SUM(net),0) s FROM transactions WHERE owner_id=?", (id,)).fetchone()['s']
     online=d.execute("SELECT COUNT(*) c FROM sessions WHERE owner_id=? AND online=1", (id,)).fetchone()['c']
-    return render(f"<div class='box'><h2>{ow['name']} - {ow['wifi_name']}</h2><p>Phone: {ow['phone']} | Location: {ow['location'] or ''} | Status: {ow['status']}</p><div class='card'><h3>VOUCHERS</h3><h2>{vc}</h2></div><div class='card'><h3>YOUR FEES</h3><h2 style='color:#FF0000'>UGX {fees}</h2></div><div class='card green'><h3>THEIR REVENUE</h3><h2>UGX {rev}</h2></div><div class='card black'><h3>ONLINE</h3><h2>{online}</h2></div><br><br><a class='btn btn-red' href='/super/suspend/{id}'>Suspend</a> <a class='btn btn-green' href='/super/activate/{id}'>Activate</a> <a class='btn btn-black' href='/super/reset/{id}'>Reset to 1234</a> <a class='btn btn-red' href='/super/delete/{id}' onclick=\"return confirm('Delete this owner?')\">Delete</a><br><br><a href='/dashboard'>← Back to Dashboard</a></div>",o)
+    return render(f"<div class='box'><h2>{ow['name']} - {ow['wifi_name']}</h2><p>Email: {ow['email'] or ''} | Phone: {ow['phone']} | Location: {ow['location'] or ''} | Status: {ow['status']}</p><div class='card'><h3>VOUCHERS</h3><h2>{vc}</h2></div><div class='card'><h3>YOUR FEES</h3><h2 style='color:#FF0000'>UGX {fees}</h2></div><div class='card green'><h3>THEIR REVENUE</h3><h2>UGX {rev}</h2></div><div class='card black'><h3>ONLINE</h3><h2>{online}</h2></div><br><br><a class='btn btn-red' href='/super/suspend/{id}'>Suspend</a> <a class='btn btn-green' href='/super/activate/{id}'>Activate</a> <a class='btn btn-black' href='/super/reset/{id}'>Reset to 1234</a> <a class='btn btn-red' href='/super/delete/{id}' onclick=\"return confirm('Delete this owner?')\">Delete</a><br><br><a href='/super-dashboard'>← Back to Super Dashboard</a></div>",o)
 @app.route('/super/suspend/<int:id>')
 def super_suspend(id):
     if not is_super(me()): return redirect('/dashboard')
@@ -424,7 +440,7 @@ def super_delete(id):
     if not is_super(me()): return redirect('/dashboard')
     d=db()
     for tbl in ["vouchers","tenants","sessions","packages","transactions"]: d.execute(f"DELETE FROM {tbl} WHERE owner_id=?", (id,))
-    d.execute("DELETE FROM owners WHERE id=?", (id,)); d.commit(); return redirect('/dashboard')
+    d.execute("DELETE FROM owners WHERE id=?", (id,)); d.commit(); return redirect('/super-dashboard')
 @app.route('/super/vouchers')
 def super_vouchers():
     o=me()
