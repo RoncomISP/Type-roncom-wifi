@@ -1,17 +1,17 @@
 # ============================================================
-# ZENFI BILLING SYSTEM - Complete Single File
+# RONCOM BILLING SYSTEM - Complete Single File
 # Super Admin Dashboard + WiFi Reseller Dashboard
-# Run: pip install flask && python zenfi_billing.py
-# Super: admin@zenfi.com / zenfi123   Reseller: register -> /reseller
+# Run: pip install flask && python roncom_billing.py
+# Super: roncom256@gmail.com / roncom123   Reseller: register -> /reseller
 # ============================================================
 import sqlite3, secrets, hashlib, datetime, os
 from flask import Flask, request, redirect, session, g, render_template_string, abort
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "zenfi-secret-2026")
-DB = os.environ.get("DB", "zenfi.db")
-SUPER_EMAIL = "admin@zenfi.com"
-BRAND = "#6C3CE9"  # ZenFi purple - change here only
+app.secret_key = os.environ.get("SECRET_KEY", "roncom-secret-2026")
+DB = os.environ.get("DB", "roncom.db")
+SUPER_EMAIL = "roncom256@gmail.com"
+BRAND = "#FF0000"  # RONCOM Red - LOCKED DO NOT CHANGE
 
 # ---------------- DB ----------------
 def db():
@@ -29,7 +29,7 @@ def today(): return str(datetime.date.today())
 def init():
     d = sqlite3.connect(DB); c = d.cursor()
     c.executescript("""
-    CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,momo_pct INT DEFAULT 10,paper_pct INT DEFAULT 3,agent_pct INT DEFAULT 3,sms_fee INT DEFAULT 35,site_name TEXT DEFAULT 'ZenFi');
+    CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY,momo_pct INT DEFAULT 10,paper_pct INT DEFAULT 3,agent_pct INT DEFAULT 3,sms_fee INT DEFAULT 35,site_name TEXT DEFAULT 'RONCOM');
     CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY,value TEXT);
     CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT,email TEXT UNIQUE,phone TEXT UNIQUE,wifi_name TEXT,location TEXT,password TEXT,role TEXT DEFAULT 'reseller',status TEXT DEFAULT 'active',float_bal INT DEFAULT 0,created TEXT);
     CREATE TABLE IF NOT EXISTS packages(id INTEGER PRIMARY KEY,owner_id INT,name TEXT,price INT,duration TEXT,speed TEXT DEFAULT '10M/10M',type TEXT DEFAULT 'hotspot');
@@ -44,10 +44,10 @@ def init():
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,action TEXT,created TEXT);
     """)
     if not c.execute("SELECT * FROM settings WHERE id=1").fetchone():
-        c.execute("INSERT INTO settings VALUES(1,10,3,3,35,'ZenFi')")
+        c.execute("INSERT INTO settings VALUES(1,10,3,3,35,'RONCOM')")
     if not c.execute("SELECT * FROM users WHERE email=?", (SUPER_EMAIL,)).fetchone():
         c.execute("INSERT INTO users(name,email,phone,wifi_name,location,password,role,created) VALUES(?,?,?,?,?,?,?,?)",
-                  ("ZenFi Super Admin", SUPER_EMAIL, "0700000000", "ZENFI", "Kampala", h("zenfi123"), "super", today()))
+                  ("RONCOM Super Admin", SUPER_EMAIL, "0700000000", "RONCOM", "Kampala", h("roncom123"), "super", today()))
         oid = c.execute("SELECT id FROM users WHERE email=?", (SUPER_EMAIL,)).fetchone()[0]
         for n,p,dur in [("3 Hours",500,"3h"),("Daily",1500,"24h"),("Weekly",6000,"7d"),("Monthly",20000,"30d")]:
             c.execute("INSERT INTO packages(owner_id,name,price,duration) VALUES(?,?,?,?)",(oid,n,p,dur))
@@ -71,25 +71,19 @@ def kv(k,default=""):
 def setkv(k,v): db().execute("INSERT OR REPLACE INTO kv VALUES(?,?)",(k,v)); db().commit()
 
 # ---------------- LAYOUT ----------------
-# STRUCTURE
-# SUPER: Overview | Resellers | All Vouchers | Transactions | Revenue/Fees | Payouts |
-#        Routers/NAS | Online Users | Packages | Support | SMS | Gateways | Reports | Audit | Settings
-# RESELLER: Dashboard | Vouchers | Agent PoS | Packages | PPPoE Customers | Monitor |
-#        Router/MikroTik | Sales | Transactions | Wallet/Float | Payouts | Staff |
-#        Analytics | Support | Captive Portal | Settings
 BASE = """<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>ZenFi Billing</title><style>
+<title>RONCOM Billing</title><style>
 *{box-sizing:border-box}body{font-family:Arial;margin:0;background:#F6F7FB;color:#111}
 .top{background:#fff;padding:14px 20px;display:flex;justify-content:space-between;position:sticky;top:0;z-index:9;box-shadow:0 2px 10px rgba(0,0,0,.06)}
 .logo{font-size:26px;font-weight:900;color:"""+BRAND+"""} .logo span{color:#111}.top a{color:"""+BRAND+""";font-weight:800;text-decoration:none;font-size:13px}
-.side{width:245px;background:#14102B;position:fixed;top:57px;bottom:0;padding:14px;overflow-y:auto}
-.side a{color:#D9D4FF;display:block;padding:10px 12px;text-decoration:none;border-radius:10px;margin:3px 0;font-size:14px;font-weight:600}
-.side a:hover{background:"""+BRAND+""";color:#fff}.sec{color:#8B7CFF;font-size:11px;font-weight:900;letter-spacing:1.4px;margin:16px 8px 5px}
+.side{width:245px;background:#1A0000;position:fixed;top:57px;bottom:0;padding:14px;overflow-y:auto}
+.side a{color:#FFD6D6;display:block;padding:10px 12px;text-decoration:none;border-radius:10px;margin:3px 0;font-size:14px;font-weight:600}
+.side a:hover{background:"""+BRAND+""";color:#fff}.sec{color:#FF8080;font-size:11px;font-weight:900;letter-spacing:1.4px;margin:16px 8px 5px}
 .main{margin-left:245px;padding:20px}.box{background:#fff;padding:20px;border-radius:16px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 .card{background:#fff;padding:18px;border-radius:16px;display:inline-block;min-width:205px;margin:6px;border-left:5px solid """+BRAND+""";vertical-align:top;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 .card h3{margin:0;font-size:12px;color:#64748B;text-transform:uppercase}.card h2{margin:8px 0;font-size:26px}.card p{margin:0;color:#64748B;font-size:13px}
 .btn{background:"""+BRAND+""";color:#fff;padding:11px 17px;border:none;border-radius:11px;text-decoration:none;display:inline-block;font-weight:800;cursor:pointer}
-.btn-dark{background:#111}.btn-green{background:#00A651}.btn-light{background:#ECE8FF;color:#111}.btn-red{background:#E11D48}
+.btn-dark{background:#111}.btn-green{background:#00A651}.btn-light{background:#FFE5E5;color:#111}.btn-red{background:#E11D48}
 input,select,textarea{width:100%;padding:11px;border:2px solid #E5E7EB;border-radius:11px;margin:6px 0}label{font-size:13px;font-weight:800}
 table{width:100%;border-collapse:collapse}th{background:"""+BRAND+""";color:#fff;padding:11px;text-align:left;font-size:13px}td{padding:10px;border-bottom:1px solid #EEF0F5;font-size:14px}
 .badge{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:800;background:#DCFCE7}.badge.red{background:#FFE4E6;color:#E11D48}.badge.yellow{background:#FEF3C7}
@@ -99,7 +93,7 @@ pre{background:#111;color:#eee;padding:14px;border-radius:10px;overflow:auto;max
 .labels{display:flex;gap:12px}.labels div{flex:1;text-align:center;font-size:11px;color:#64748B}
 @media(max-width:760px){.side{position:relative;width:100%;top:0}.main{margin-left:0}}
 </style><script>function cp(id,m){navigator.clipboard.writeText(document.getElementById(id).innerText);document.getElementById(m).innerText='Copied!'}</script></head>
-<body><div class='top'><div class='logo'>ZEN<span>FI</span></div><div><a href='/'>Home</a> &nbsp;<a href='/portal'>Customer Portal</a> &nbsp;<a href='/dashboard'>Dashboard</a></div></div>
+<body><div class='top'><div class='logo'>RON<span>COM</span></div><div><a href='/'>Home</a> &nbsp;<a href='/portal'>Customer Portal</a> &nbsp;<a href='/dashboard'>Dashboard</a></div></div>
 <div class='side'>
 {% if super %}
 <div class='sec'>SUPER ADMIN</div>
@@ -140,19 +134,19 @@ def chart(oid,super_flag):
     return f"<div class='box'><h3>Sales Last 7 Days</h3><div class='chart'>{bars}</div><div class='labels'>{labels}</div></div>"
 def auth(title,fields,btn,foot,err=""):
     return f"""<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>
-body{{font-family:Arial;margin:0;background:#14102B;color:#fff}}.logo{{padding:20px;font-size:32px;font-weight:900;color:{BRAND}}}.logo span{{color:#fff}}
+body{{font-family:Arial;margin:0;background:#1A0000;color:#fff}}.logo{{padding:20px;font-size:32px;font-weight:900;color:{BRAND}}}.logo span{{color:#fff}}
 .wrap{{max-width:430px;margin:10px auto;padding:0 20px}}label{{display:block;font-weight:700;margin:14px 0 6px}}
-input{{width:100%;padding:13px;border-radius:9px;border:none;background:#221C45;color:#fff;box-sizing:border-box}}
+input{{width:100%;padding:13px;border-radius:9px;border:none;background:#2B0000;color:#fff;box-sizing:border-box}}
 .btn{{width:100%;background:{BRAND};color:#fff;border:none;padding:15px;border-radius:9px;font-weight:900;margin-top:20px}}
-.err{{background:#E11D48;padding:12px;border-radius:9px;text-align:center}}a{{color:#B7A6FF}}</style></head>
-<body><div class='logo'>ZEN<span>FI</span></div><div class='wrap'><h1 style='text-align:center'>{title}</h1>
+.err{{background:#E11D48;padding:12px;border-radius:9px;text-align:center}}a{{color:#FF8080}}</style></head>
+<body><div class='logo'>RON<span>COM</span></div><div class='wrap'><h1 style='text-align:center'>{title}</h1>
 {('<div class=err>'+err+'</div>') if err else ''}<form method='post'>{fields}<button class='btn'>{btn}</button></form>{foot}</div></body></html>"""
 
 # ---------------- PUBLIC / AUTH ----------------
 @app.route('/')
 def home():
     s=settings()
-    return render(f"<div class='box'><h1 style='color:{BRAND}'>ZenFi WiFi Billing</h1><p>Hotspot + PPPoE billing for resellers. MoMo {s['momo_pct']}% | Paper {s['paper_pct']}% | Agent {s['agent_pct']}%</p><a class='btn' href='/register'>Become a Reseller</a> <a class='btn btn-dark' href='/login'>Login</a> <a class='btn btn-light' href='/portal'>Buy WiFi</a></div>",me())
+    return render(f"<div class='box'><h1 style='color:{BRAND}'>RONCOM WiFi Billing</h1><p>Hotspot + PPPoE billing for resellers. MoMo {s['momo_pct']}% | Paper {s['paper_pct']}% | Agent {s['agent_pct']}%</p><a class='btn' href='/register'>Become a Reseller</a> <a class='btn btn-dark' href='/login'>Login</a> <a class='btn btn-light' href='/portal'>Buy WiFi</a></div>",me())
 @app.route('/register',methods=['GET','POST'])
 def register():
     flds="".join([f"<label>{l}</label><input name='{n}' type='{t}' required placeholder='{p}'>" for l,n,t,p in
@@ -177,8 +171,8 @@ def login():
         o=db().execute("SELECT * FROM users WHERE (email=? OR phone=?) AND password=?",(u,u,h(request.form['password']))).fetchone()
         if o and o['status']=='active':
             session['uid']=o['id']; return redirect('/super' if is_super(o) else '/reseller')
-        return auth("Welcome to ZenFi",flds,"Login","<p><a href='/register'>Create account</a></p>","Wrong login or suspended")
-    return auth("Welcome to ZenFi",flds,"Login","<p>No account? <a href='/register'>Create</a> | <a href='/portal'>Buy WiFi</a></p>")
+        return auth("Welcome to RONCOM",flds,"Login","<p><a href='/register'>Create account</a></p>","Wrong login or suspended")
+    return auth("Welcome to RONCOM",flds,"Login","<p>No account? <a href='/register'>Create</a> | <a href='/portal'>Buy WiFi</a></p>")
 @app.route('/logout')
 def logout(): session.clear(); return redirect('/')
 @app.route('/dashboard')
@@ -192,13 +186,13 @@ def portal():
         or d.execute("SELECT * FROM users WHERE email=?",(SUPER_EMAIL,)).fetchone()
     session['portal_owner']=owner['id']
     pkgs=d.execute("SELECT * FROM packages WHERE owner_id=?",(owner['id'],)).fetchall()
-    cards_html="".join([f"<div style='display:flex;justify-content:space-between;border:2px solid #ECE8FF;padding:14px;border-radius:12px;margin:8px 0'><b>{p['name']}<br><small>{p['duration']} {p['speed']}</small></b><b style='color:{BRAND}'>UGX {p['price']:,}</b></div>" for p in pkgs])
+    cards_html="".join([f"<div style='display:flex;justify-content:space-between;border:2px solid #FFE5E5;padding:14px;border-radius:12px;margin:8px 0'><b>{p['name']}<br><small>{p['duration']} {p['speed']}</small></b><b style='color:{BRAND}'>UGX {p['price']:,}</b></div>" for p in pkgs])
     opts="".join([f"<option value='{p['id']}'>{p['name']} - UGX {p['price']:,}</option>" for p in pkgs])
     return f"""<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>
-body{{font-family:Arial;background:#F3F0FF;margin:0}}.h{{background:{BRAND};color:#fff;padding:28px;text-align:center}}
+body{{font-family:Arial;background:#FFF0F0;margin:0}}.h{{background:{BRAND};color:#fff;padding:28px;text-align:center}}
 .w{{max-width:520px;margin:auto;padding:16px}}.card{{background:#fff;padding:18px;border-radius:16px;margin:12px 0}}
 input,select{{width:100%;padding:12px;margin:6px 0;box-sizing:border-box}}.btn{{background:{BRAND};color:#fff;width:100%;padding:14px;border:none;border-radius:12px;font-weight:900}}</style></head>
-<body><div class='h'><h1>{owner['wifi_name']} WiFi</h1><p>Powered by ZenFi</p></div><div class='w'>
+<body><div class='h'><h1>{owner['wifi_name']} WiFi</h1><p>Powered by RONCOM</p></div><div class='w'>
 <div class='card'><h3>Choose Package</h3>{cards_html}</div>
 <div class='card'><form method='post' action='/portal/connect'><label>Voucher Code</label><input name='code' required><button class='btn'>CONNECT</button></form><hr>
 <form method='post' action='/portal/pay'><select name='pkg_id'>{opts}</select><input name='phone' placeholder='MoMo number' required>
@@ -234,7 +228,7 @@ def super_home():
     tot=lambda q: d.execute(q).fetchone()[0]
     recent=d.execute("SELECT t.*,u.wifi_name FROM transactions t JOIN users u ON t.owner_id=u.id ORDER BY t.id DESC LIMIT 8").fetchall()
     rows="".join([f"<tr><td>{t['created']}</td><td>{t['wifi_name']}</td><td>{t['description']}</td><td>{t['amount']:,}</td><td style='color:{BRAND}'><b>{t['fee']:,}</b></td></tr>" for t in recent])
-    return render(f"<h2>Super Admin Overview</h2><p>ZenFi rates MoMo {s['momo_pct']}% Paper {s['paper_pct']}% Agent {s['agent_pct']}%</p>"
+    return render(f"<h2>Super Admin Overview</h2><p>RONCOM rates MoMo {s['momo_pct']}% Paper {s['paper_pct']}% Agent {s['agent_pct']}%</p>"
       +cards([("Today Sales",f"UGX {d.execute('SELECT COALESCE(SUM(amount),0) FROM transactions WHERE created LIKE ?',(today()+'%',)).fetchone()[0]:,}","all resellers"),
               ("Fees Earned",f"UGX {tot('SELECT COALESCE(SUM(fee),0) FROM transactions'):,}",f"sales UGX {tot('SELECT COALESCE(SUM(amount),0) FROM transactions'):,}"),
               ("Resellers",tot("SELECT COUNT(*) FROM users WHERE role='reseller'"),"wifi owners"),
@@ -335,16 +329,19 @@ def super_settings():
         db().execute("UPDATE settings SET momo_pct=?,paper_pct=?,agent_pct=?,sms_fee=? WHERE id=1",
             (request.form['momo_pct'],request.form['paper_pct'],request.form['agent_pct'],request.form['sms_fee'])); db().commit()
     s=settings()
-    return render(f"<div class='box'><h2>System Settings - ZenFi Rates</h2><form method='post'><label>MoMo %</label><input name='momo_pct' type='number' value='{s['momo_pct']}'><label>Paper %</label><input name='paper_pct' type='number' value='{s['paper_pct']}'><label>Agent %</label><input name='agent_pct' type='number' value='{s['agent_pct']}'><label>SMS Fee</label><input name='sms_fee' type='number' value='{s['sms_fee']}'><button class='btn'>Save Rates</button></form></div>",u)
+    return render(f"<div class='box'><h2>System Settings - RONCOM Rates</h2><form method='post'><label>MoMo %</label><input name='momo_pct' type='number' value='{s['momo_pct']}'><label>Paper %</label><input name='paper_pct' type='number' value='{s['paper_pct']}'><label>Agent %</label><input name='agent_pct' type='number' value='{s['agent_pct']}'><label>SMS Fee</label><input name='sms_fee' type='number' value='{s['sms_fee']}'><button class='btn'>Save Rates</button></form></div>",u)
 @app.route('/super/<page>',methods=['GET','POST'])
-def super_kv(page):  # sms / gateways
+def super_kv(page):
     u,r=guard(True)
     if r: return r
     fields={'sms':['Provider','API Key','Sender ID'],'gateways':['MTN MoMo Number','MTN API Key','Airtel Number','Airtel API Key','Flutterwave Key']}.get(page)
     if not fields: abort(404)
     if request.method=='POST':
         for i in range(len(fields)): setkv(f"super:{page}:{i}",request.form.get(f'f{i}',''))
-    inputs="".join([f"<label>{f}</label><input name='f{i}' value='{kv(f'super:{page}:{i}')}'>" for i,f in enumerate(fields)])
+    inputs=""
+    for i,f in enumerate(fields):
+        v = kv(f"super:{page}:{i}")
+        inputs += f"<label>{f}</label><input name='f{i}' value='{v}'>"
     return render(f"<div class='box'><h2>{page.title()}</h2><form method='post'>{inputs}<button class='btn'>Save</button></form></div>",u)
 
 # ============================================================
@@ -361,7 +358,7 @@ def reseller_home():
     rows="".join([f"<tr><td>{t['created']}</td><td>{t['description']}</td><td>{t['amount']:,}</td><td>{t['fee']:,}</td><td>{t['net']:,}</td></tr>" for t in recent]) or "<tr><td colspan=5>No sales yet</td></tr>"
     return render(f"<h2>{u['wifi_name']} Dashboard</h2><p>{u['name']} | {u['location']}</p>"
       +cards([("Today Sales",f"UGX {q('SELECT COALESCE(SUM(amount),0) FROM transactions WHERE owner_id=? AND created LIKE ?',(u['id'],today()+'%')):,}",''),
-              ("My Revenue",f"UGX {q('SELECT COALESCE(SUM(net),0) FROM transactions WHERE owner_id=?'):,}",'after ZenFi fees'),
+              ("My Revenue",f"UGX {q('SELECT COALESCE(SUM(net),0) FROM transactions WHERE owner_id=?'):,}",'after RONCOM fees'),
               ("Fees Paid",f"UGX {q('SELECT COALESCE(SUM(fee),0) FROM transactions WHERE owner_id=?'):,}",f"MoMo {s['momo_pct']}% Paper {s['paper_pct']}%"),
               ("Online Now",q("SELECT COUNT(*) FROM sessions WHERE owner_id=? AND online=1"),f"vouchers {q('SELECT COUNT(*) FROM vouchers WHERE owner_id=?')}"),
               ("PPPoE Customers",q("SELECT COUNT(*) FROM customers WHERE owner_id=?"),''),
@@ -455,7 +452,7 @@ def transactions():
 def fees():
     u,r=guard(); s=settings()
     total=db().execute("SELECT COALESCE(SUM(fee),0) FROM transactions WHERE owner_id=?",(u['id'],)).fetchone()[0]
-    return render(f"<div class='box'><h2>Fees Paid to ZenFi</h2><h1 style='color:{BRAND}'>UGX {total:,}</h1><p>MoMo {s['momo_pct']}% Paper {s['paper_pct']}% Agent {s['agent_pct']}%</p></div>",u)
+    return render(f"<div class='box'><h2>Fees Paid to RONCOM</h2><h1 style='color:{BRAND}'>UGX {total:,}</h1><p>MoMo {s['momo_pct']}% Paper {s['paper_pct']}% Agent {s['agent_pct']}%</p></div>",u)
 @app.route('/wallet')
 def wallet():
     u,r=guard(); d=db()
@@ -488,9 +485,9 @@ def router():
     return render(cards([("Router Status","ONLINE",''),("Connected Users",online,''),("Uptime","-",'')])
       +f"<div class='box'><h2>My Routers</h2><form method='post'><input name='name' required placeholder='Main Router'><input name='ip' required placeholder='192.168.88.1'><select name='type'><option>MikroTik</option><option>Ruijie</option><option>Omada</option><option>Other</option></select><button class='btn'>Add Router</button></form><table><tr><th>Name</th><th>IP</th><th>Type</th><th>Status</th></tr>{rows}</table><br><a class='btn' href='/router/script'>MikroTik Scripts</a></div>",u)
 SCRIPTS={
-"1 Hotspot Setup":"/interface bridge add name=bridge-hotspot\n/ip address add address=192.168.88.1/24 interface=bridge-hotspot\n/ip pool add name=zenfi-pool ranges=192.168.88.10-192.168.88.200\n/ip dhcp-server add name=zenfi-dhcp interface=bridge-hotspot address-pool=zenfi-pool disabled=no\n/ip hotspot profile add name=zenfi-profile hotspot-address=192.168.88.1 login-by=http-chap,http-pap html-directory=hotspot\n/ip hotspot add name=zenfi-hotspot interface=bridge-hotspot address-pool=zenfi-pool profile=zenfi-profile disabled=no\n/ip hotspot user profile add name=DAILY session-timeout=1d rate-limit=10M/10M shared-users=1\n/ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade",
-"2 Auto-Fix":"/ip dns set servers=8.8.8.8,1.1.1.1 allow-remote-requests=yes\n:do { /ip hotspot set [find name=zenfi-hotspot] disabled=no } on-error={}\n:put \"ZENFI AUTO-FIX DONE\"",
-"3 PPPoE Server":"/ip pool add name=pppoe-pool ranges=10.10.10.10-10.10.10.200\n/ppp profile add name=zenfi-pppoe local-address=10.10.10.1 remote-address=pppoe-pool rate-limit=10M/10M\n/interface pppoe-server server add service-name=zenfi-pppoe interface=ether2 default-profile=zenfi-pppoe disabled=no",
+"1 Hotspot Setup":"/interface bridge add name=bridge-hotspot\n/ip address add address=192.168.88.1/24 interface=bridge-hotspot\n/ip pool add name=roncom-pool ranges=192.168.88.10-192.168.88.200\n/ip dhcp-server add name=roncom-dhcp interface=bridge-hotspot address-pool=roncom-pool disabled=no\n/ip hotspot profile add name=roncom-profile hotspot-address=192.168.88.1 login-by=http-chap,http-pap html-directory=hotspot\n/ip hotspot add name=roncom-hotspot interface=bridge-hotspot address-pool=roncom-pool profile=roncom-profile disabled=no\n/ip hotspot user profile add name=DAILY session-timeout=1d rate-limit=10M/10M shared-users=1\n/ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade",
+"2 Auto-Fix":"/ip dns set servers=8.8.8.8,1.1.1.1 allow-remote-requests=yes\n:do { /ip hotspot set [find name=roncom-hotspot] disabled=no } on-error={}\n:put \"RONCOM AUTO-FIX DONE\"",
+"3 PPPoE Server":"/ip pool add name=pppoe-pool ranges=10.10.10.10-10.10.10.200\n/ppp profile add name=roncom-pppoe local-address=10.10.10.1 remote-address=pppoe-pool rate-limit=10M/10M\n/interface pppoe-server server add service-name=roncom-pppoe interface=ether2 default-profile=roncom-pppoe disabled=no",
 "4 Load Balance 2 WAN":"/ip firewall mangle add chain=prerouting in-interface=bridge-hotspot connection-mark=no-mark per-connection-classifier=both-addresses:2/0 action=mark-connection new-connection-mark=WAN1\n/ip firewall mangle add chain=prerouting in-interface=bridge-hotspot connection-mark=no-mark per-connection-classifier=both-addresses:2/1 action=mark-connection new-connection-mark=WAN2",
 "5 Ruijie / Omada VLANs":"VLAN10 Mgmt 192.168.10.0/24 | VLAN20 Hotspot 192.168.88.0/24 | VLAN30 PPPoE 10.10.10.0/24 | VLAN40 Guest 192.168.40.0/24\nSSID = VLAN20"}
 @app.route('/router/script')
@@ -539,7 +536,7 @@ def captive():
 @app.route('/remote',methods=['GET','POST'])
 def remote():
     u,r=guard(); msg="Device added" if request.method=='POST' else ""
-    return render(f"<div class='box'><h2>Remote Access</h2><p>{msg}</p><input value='https://zenfi-{u['id']}.onrender.com' readonly><form method='post'><input name='device' required placeholder='Device name'><button class='btn'>Add Device</button></form></div>",u)
+    return render(f"<div class='box'><h2>Remote Access</h2><p>{msg}</p><input value='https://roncom-{u['id']}.onrender.com' readonly><form method='post'><input name='device' required placeholder='Device name'><button class='btn'>Add Device</button></form></div>",u)
 @app.route('/settings',methods=['GET','POST'])
 def settings_page():
     u,r=guard()
